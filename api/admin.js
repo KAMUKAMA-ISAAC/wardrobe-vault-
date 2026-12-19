@@ -1,7 +1,8 @@
-import { allow,bodyObject,HttpError,replyError,requiredText,uuid } from "../src/server/http.mjs";
+import { allow,bodyObject,HttpError,replyError,requiredText,positiveAmount,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
 import { storePhoto, removePhoto, storeCover } from "../src/server/photos.mjs";
+import { futureDate,allowedFulfillment } from "../src/domain/shop.mjs";
 import { requireTransition } from "../src/domain/workflow.mjs";
 export default async function handler(req,res){
  if(!allow(req,res,["GET","POST"]))return;
@@ -9,7 +10,7 @@ export default async function handler(req,res){
   const {subject}=await verifiedIdentity(req);
   if(req.method==="GET"){
    await profileFor(db(),subject,{admin:true});
-   const result=await db().query(`SELECT l.id,CASE WHEN l.status='published' AND a.expires_at<=now() THEN 'expired' ELSE l.status END AS status,l.asking_price,l.inspection_at,l.approved_at,p.title,s.id AS seller_id,s.display_name,s.seller_verified_at,
+   const result=await db().query(`SELECT l.id,CASE WHEN l.status='published' AND a.expires_at<=now() THEN 'expired' ELSE l.status END AS status,l.asking_price,l.inspection_at,l.approved_at,p.title,p.category,l.drop_id,(SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status,s.id AS seller_id,s.display_name,s.seller_verified_at,
     (SELECT count(*)::int FROM listing_images i WHERE i.listing_id=l.id AND i.consent_confirmed=true) AS photo_count,
     (SELECT COALESCE(json_agg(json_build_object('id',i.id,'key',i.object_key,'alt',i.alt_text,'approved',i.consent_confirmed) ORDER BY i.sort_order,i.id),'[]'::json) FROM listing_images i WHERE i.listing_id=l.id AND i.object_key LIKE 'uploaded/%') AS photos,
     a.id AS agreement_id,a.starts_at,a.expires_at,a.seller_accepted_at,a.admin_approved_at
@@ -19,7 +20,13 @@ export default async function handler(req,res){
    const fees=await db().query("SELECT buyer_bps,seller_bps FROM fee_settings WHERE id=true");
    const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.created_at,p.title,b.display_name AS buyer,s.display_name AS seller FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id JOIN profiles b ON b.id=o.buyer_id JOIN profiles s ON s.id=o.seller_id ORDER BY o.created_at DESC LIMIT 100`);
    const audit=await db().query("SELECT a.action,a.entity_id,a.created_at,p.display_name FROM audit_events a LEFT JOIN profiles p ON p.id=a.actor_id ORDER BY a.created_at DESC LIMIT 40");
-   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows});
+   const [metrics,profiles,drops,requests,promos]=await Promise.all([
+    db().query("SELECT (SELECT count(*) FROM profiles)::int AS members,(SELECT count(*) FROM listings WHERE status IN ('submitted','inspection','agreement'))::int AS pending,(SELECT count(*) FROM listings WHERE status='published')::int AS published,(SELECT count(*) FROM orders WHERE status='closed')::int AS completed,(SELECT COALESCE(sum(buyer_fee+seller_fee),0) FROM orders WHERE status='closed') AS revenue"),
+    db().query("SELECT id,display_name,role,seller_verified_at,private_vault_access FROM profiles ORDER BY created_at DESC LIMIT 200"),
+    db().query("SELECT id,title,starts_at,early_access_at FROM collection_drops ORDER BY starts_at DESC LIMIT 100"),
+    db().query("SELECT c.id,c.details,c.budget_ugx,c.status,c.created_at,p.display_name FROM concierge_requests c JOIN profiles p ON p.id=c.profile_id ORDER BY c.created_at DESC LIMIT 100"),
+    db().query("SELECT id,code,percentage_bps,starts_at,expires_at FROM promo_drafts ORDER BY created_at DESC LIMIT 100")]);
+   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows,metrics:metrics.rows[0],profiles:profiles.rows,drops:drops.rows,concierge:requests.rows,promos:promos.rows});
   }
   const input=bodyObject(req);
   let uploadedKey;
@@ -27,6 +34,26 @@ export default async function handler(req,res){
   try{result=await transaction(async c=>{
    const actor=await profileFor(c,subject,{admin:true});
    const audit=(action,id)=>c.query("INSERT INTO audit_events(actor_id,action,entity_id) VALUES($1,$2,$3)",[actor.id,action,id]);
+   if(input.action==="private_access"){
+    const id=uuid(input.profileId);if(typeof input.enabled!=="boolean")throw new HttpError(400,"Invalid access setting");
+    const r=await c.query("UPDATE profiles SET private_vault_access=$2 WHERE id=$1 RETURNING id",[id,input.enabled]);if(!r.rowCount)throw new HttpError(404,"Member not found");await audit("private_vault.access_updated",id);return {ok:true};
+   }
+   if(input.action==="create_drop"){
+    const title=requiredText(input.title,"collection title",100),starts=futureDate(input.startsAt,"release date"),early=input.earlyAt?futureDate(input.earlyAt,"early access date"):null;
+    if(early&&Date.parse(early)>=Date.parse(starts))throw new HttpError(400,"Early access must start before public release");
+    const r=await c.query("INSERT INTO collection_drops(title,starts_at,early_access_at) VALUES($1,$2,$3) RETURNING id",[title,starts,early]);await audit("drop.created",r.rows[0].id);return {ok:true};
+   }
+   if(input.action==="concierge_status"){
+    const id=uuid(input.requestId);if(!["reviewed","closed"].includes(input.status))throw new HttpError(400,"Invalid request status");
+    const r=await c.query("UPDATE concierge_requests SET status=$2 WHERE id=$1 AND status<>'closed' RETURNING id,profile_id",[id,input.status]);if(!r.rowCount)throw new HttpError(404,"Open request not found");
+    await c.query("INSERT INTO notifications(profile_id,kind) VALUES($1,'concierge.updated')",[r.rows[0].profile_id]);await audit("concierge.updated",id);return {ok:true};
+   }
+   if(input.action==="promo_draft"){
+    const code=requiredText(input.code,"code",30).toUpperCase();if(!/^[A-Z0-9_-]{3,30}$/.test(code))throw new HttpError(400,"Use a valid promotional code");const bps=input.bps;if(!Number.isInteger(bps)||bps<1||bps>10000)throw new HttpError(400,"Invalid discount");const start=futureDate(input.startsAt,"start date"),end=futureDate(input.expiresAt,"expiry date");if(Date.parse(end)<=Date.parse(start))throw new HttpError(400,"Expiry must follow start");const r=await c.query("INSERT INTO promo_drafts(code,percentage_bps,starts_at,expires_at) VALUES($1,$2,$3,$4) ON CONFLICT(code) DO NOTHING RETURNING id",[code,bps,start,end]);if(!r.rowCount)throw new HttpError(409,"Code already exists");await audit("promotion.drafted",r.rows[0].id);return {ok:true};
+   }
+   if(input.action==="advance_order"){
+    const id=uuid(input.orderId),r=await c.query("SELECT * FROM orders WHERE id=$1 FOR UPDATE",[id]);if(!r.rowCount)throw new HttpError(404,"Order not found");const order=r.rows[0],next=allowedFulfillment(order.status,input.status);await c.query("UPDATE orders SET status=$2 WHERE id=$1",[id,next]);if(next==="delivered")await c.query("UPDATE listings SET status='sold' WHERE id=$1 AND status='reserved'",[order.listing_id]);await c.query("INSERT INTO notifications(profile_id,kind) VALUES($1,'order.updated'),($2,'order.updated')",[order.buyer_id,order.seller_id]);await audit("order."+next,id);return {ok:true};
+   }
    if(input.action==="set_cover"){await storeCover(input.photo);await c.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'cover.updated')",[actor.id]);return {ok:true};}
    if(input.action==="set_fees"){
     const {buyerBps,sellerBps}=input;
@@ -43,6 +70,15 @@ export default async function handler(req,res){
    const r=await c.query("SELECT l.*,s.seller_verified_at FROM listings l JOIN profiles s ON s.id=l.seller_id WHERE l.id=$1 FOR UPDATE OF l",[id]);
    const listing=r.rows[0];if(!listing)throw new HttpError(404,"Listing not found");
    const notify=kind=>c.query("INSERT INTO notifications(profile_id,kind,payload) VALUES($1,$2,jsonb_build_object('listingId',$3::text))",[listing.seller_id,kind,id]);
+   if(input.action==="assign_drop"){
+    if(!["submitted","inspection","agreement"].includes(listing.status))throw new HttpError(409,"Assign a drop before publication");
+    const dropId=input.dropId?uuid(input.dropId):null;if(dropId&&!(await c.query("SELECT id FROM collection_drops WHERE id=$1 AND starts_at>now()",[dropId])).rowCount)throw new HttpError(409,"Choose an upcoming drop");
+    await c.query("UPDATE listings SET drop_id=$2 WHERE id=$1",[id,dropId]);await audit("listing.drop_assigned",id);return {ok:true};
+   }
+   if(input.action==="schedule_inspection"){
+    if(!["submitted","inspection"].includes(listing.status))throw new HttpError(409,"Inspection unavailable");const when=futureDate(input.scheduledAt,"inspection time");
+    await c.query("INSERT INTO inspection_requests(listing_id,preferred_at,scheduled_at,status) VALUES($1,$2,$2,'confirmed') ON CONFLICT(listing_id) DO UPDATE SET scheduled_at=excluded.scheduled_at,status='confirmed'",[id,when]);await notify("inspection.scheduled");await audit("inspection.scheduled",id);return {ok:true};
+   }
    if(input.action==="renew_agreement"){
     if(!["published","expired"].includes(listing.status))throw new HttpError(409,"Only expired listings can be renewed");
     const prior=await c.query("SELECT expires_at FROM agreements WHERE listing_id=$1 ORDER BY created_at DESC LIMIT 1",[id]);
@@ -65,7 +101,7 @@ export default async function handler(req,res){
    if(input.action==="record_inspection"){
     if(listing.status!=="inspection")throw new HttpError(409,"Start inspection first");
     const condition=requiredText(input.condition,"inspection condition",300);
-    await c.query("UPDATE listings SET inspection_at=now(),condition=$2 WHERE id=$1",[id,condition]);await audit("inspection.completed",id);return {id,status:"inspection"};
+    await c.query("UPDATE listings SET inspection_at=now(),condition=$2 WHERE id=$1",[id,condition]);await c.query("UPDATE inspection_requests SET status='completed' WHERE listing_id=$1",[id]);await audit("inspection.completed",id);return {id,status:"inspection"};
    }
    if(input.action==="prepare_agreement"){
     requireTransition(listing.status,"agreement");
@@ -81,7 +117,7 @@ export default async function handler(req,res){
     if(!a.rowCount)throw new HttpError(409,"A current seller-accepted agreement is required");
     const photo=await c.query("SELECT id FROM listing_images WHERE listing_id=$1 AND consent_confirmed=true LIMIT 1",[id]);
     if(!photo.rowCount)throw new HttpError(409,"Approved item photography required");
-    await c.query("UPDATE listings SET status='published',approved_at=now(),approved_by=$2 WHERE id=$1",[id,actor.id]);await audit("listing.published",id);await notify("listing.published");return {id,status:"published"};
+    await c.query("UPDATE listings SET status='published',approved_at=now(),approved_by=$2 WHERE id=$1",[id,actor.id]);await audit("listing.published",id);await notify("listing.published");if(!listing.drop_id)await c.query("INSERT INTO notifications(profile_id,kind,payload) SELECT profile_id,'seller.new_piece',jsonb_build_object('listingId',$2::text) FROM seller_follows WHERE seller_id=$1",[listing.seller_id,id]);return {id,status:"published"};
    }
    if(input.action==="add_photo"){
     if(!["inspection","agreement"].includes(listing.status))throw new HttpError(409,"Photography is recorded during review");

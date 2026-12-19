@@ -1,0 +1,15 @@
+BEGIN;
+ALTER TABLE pieces ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'Other' CHECK (category IN ('Evening wear','Clothing','Handbags','Shoes','Accessories','Other'));
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS measurements text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS private_vault_access boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS collection_drops (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, starts_at timestamptz NOT NULL, early_access_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), CHECK(early_access_at IS NULL OR early_access_at < starts_at));
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS drop_id uuid REFERENCES collection_drops(id);
+CREATE TABLE IF NOT EXISTS saved_listings (profile_id uuid NOT NULL REFERENCES profiles(id), listing_id uuid NOT NULL REFERENCES listings(id), kind text NOT NULL CHECK(kind IN ('wishlist','bag')), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(profile_id,listing_id,kind));
+CREATE TABLE IF NOT EXISTS seller_follows (profile_id uuid NOT NULL REFERENCES profiles(id), seller_id uuid NOT NULL REFERENCES profiles(id), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(profile_id,seller_id), CHECK(profile_id<>seller_id));
+CREATE TABLE IF NOT EXISTS concierge_requests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), profile_id uuid NOT NULL REFERENCES profiles(id), details text NOT NULL, budget_ugx bigint CHECK(budget_ugx>0), status text NOT NULL DEFAULT 'submitted' CHECK(status IN ('submitted','reviewed','closed')), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS inspection_requests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), listing_id uuid NOT NULL UNIQUE REFERENCES listings(id), preferred_at timestamptz NOT NULL, scheduled_at timestamptz, status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','confirmed','completed','cancelled')), created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE pieces ADD COLUMN IF NOT EXISTS previous_piece_id uuid REFERENCES pieces(id);
+ALTER TABLE pieces ADD COLUMN IF NOT EXISTS source_order_id uuid REFERENCES orders(id);
+CREATE UNIQUE INDEX IF NOT EXISTS unique_resale_source_order ON pieces(source_order_id) WHERE source_order_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS promo_drafts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE, percentage_bps integer NOT NULL CHECK(percentage_bps BETWEEN 1 AND 10000), starts_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), CHECK(expires_at>starts_at));
+COMMIT;

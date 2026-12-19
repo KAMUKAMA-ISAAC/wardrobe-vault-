@@ -5,7 +5,7 @@ import { buyerOffer,offerDecision } from "../src/domain/offers.mjs";
 async function lockListing(c,id){
  const r=await c.query(`SELECT l.id,l.seller_id,l.asking_price,l.status,a.expires_at,
   (l.approved_at IS NOT NULL AND l.inspection_at IS NOT NULL AND p.seller_verified_at IS NOT NULL
-   AND a.expires_at IS NOT NULL AND a.expires_at>now()) AS eligible
+   AND a.expires_at IS NOT NULL AND a.expires_at>now() AND NOT EXISTS(SELECT 1 FROM collection_drops d WHERE d.id=l.drop_id AND d.starts_at>now())) AS eligible
   FROM listings l JOIN profiles p ON p.id=l.seller_id LEFT JOIN LATERAL
   (SELECT expires_at FROM agreements WHERE listing_id=l.id AND seller_accepted_at IS NOT NULL AND admin_approved_at IS NOT NULL
    AND starts_at<=now() AND expires_at>now() ORDER BY expires_at DESC LIMIT 1) a ON true
