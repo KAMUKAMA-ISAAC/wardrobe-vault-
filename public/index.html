@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f2e9"><meta name="description" content="Discover exceptional fashion pieces and the stories behind them.">
 <title>Wardrobe Vault — The art of rewearing</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><script>try{document.documentElement.dataset.theme=localStorage.getItem("wv:theme")==="dark"?"dark":"light"}catch{}</script><link rel="stylesheet" href="/styles.css"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
@@ -12,7 +12,7 @@
 <nav aria-label="Main navigation" class="nav">
 <a class="wordmark" href="/" aria-label="Wardrobe Vault home"><img class="brand-symbol" src="/brand-mark.svg" alt="" width="64" height="64"><span class="brand-type"><span class="brand-primary">Wardrobe</span><span class="brand-secondary">VAULT</span></span></a>
 <div class="navlinks"><a href="#collection">The collection</a><a href="/sell">Sell a piece</a></div>
-<button class="account" id="accountButton" aria-label="Open account">Account</button>
+<a class="account" id="accountButton" href="/account.html" aria-label="Open account">Account</a>
 </nav>
 </header>
 <main>
@@ -34,7 +34,7 @@
 <label class="search-wrap"><span class="sr-only">Search pieces or sellers</span><input id="search" type="search" placeholder="Search pieces, designers, sellers"></label>
 <label class="sort">Collection <select id="category"><option value="">All pieces</option><option>Evening wear</option><option>Clothing</option><option>Handbags</option><option>Shoes</option><option>Accessories</option><option>Other</option></select></label><label class="sort">Seller <select id="sellerFilter"><option value="">All sellers</option></select></label><label class="sort">Sort by <select id="sort"><option value="recent">Latest arrivals</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
 </div>
-<div id="dropList" class="drop-list" hidden></div><div id="catalogStatus" class="catalog-status" role="status">Loading the collection…</div>
+<div id="dropList" class="drop-list" hidden></div><div id="catalogStatus" class="catalog-status" role="status" aria-busy="true">Loading the collection…</div>
 <div id="items" class="pieces" aria-live="polite"></div>
 </section>
 <section class="concierge-section"><div><h2>The Wishlist Concierge</h2><p>Looking for a particular designer piece? Tell us what you have in mind.</p></div><a class="button" href="/account.html?concierge=1">Request a piece</a></section>
@@ -53,7 +53,7 @@
 </section>
 </main>
 <footer><a class="wordmark footer-name" href="/" aria-label="Wardrobe Vault home"><img class="brand-symbol" src="/brand-mark.svg" alt="" width="64" height="64"><span class="brand-type"><span class="brand-primary">Wardrobe</span><span class="brand-secondary">VAULT</span></span></a><small>Kampala, Uganda · © <span id="year"></span> Wardrobe Vault</small><a href="/sell">Sell a piece</a></footer>
-<nav class="mobile-tabs" aria-label="App navigation"><a href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Home</span></a><a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Collection</span></a><a href="/sell"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h11l6 6-10 10L4 14zm5 3h.01"/></svg><span>Sell</span></a><a href="/account.html"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a8 8 0 0 1 16 0v2"/></svg><span>Account</span></a></nav>
+<nav class="mobile-tabs" aria-label="App navigation"><a href="/" data-app-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Home</span></a><a href="#collection" data-app-tab="collection"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Collection</span></a><a href="/sell" data-app-tab="sell"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h11l6 6-10 10L4 14zm5 3h.01"/></svg><span>Sell</span></a><a href="/account.html" data-app-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9v-2a8 8 0 0 1 16 0v2"/></svg><span>Account</span></a></nav>
 <dialog id="detailsDialog" aria-labelledby="dialogTitle"><div class="dialog-inner"><button class="close" id="closeDialog" aria-label="Close">×</button><h2 id="dialogTitle"></h2><div id="dialogBody"></div></div></dialog>
 <script type="module" src="/app.js"></script><script type="module" src="/shell.js"></script>
 </body>
