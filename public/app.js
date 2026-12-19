@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const number=new Intl.NumberFormat("en-UG");
 const price=n=>"UGX "+number.format(n);
 let catalog=[];
-let loaded=false;
+let loaded=false,offersEnabled=false;
 const make=(tag,txt,cls)=>{const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el;};
 function openDialog(title,contents){
   $("dialogTitle").textContent=title;
@@ -21,7 +21,7 @@ function showPiece(item){
  for(const [name,value] of [["Seller",item.seller],["Designer",item.designer],["Size",item.size],["Condition",item.condition],["Price",price(item.price)]]){
  if(value){const row=make("div");row.append(make("dt",name),make("dd",value));dl.append(row);}
  }
- content.push(dl,make("p","Checkout and offers will open when the account and payment services have been connected. Delivery is calculated separately."));
+ content.push(dl);if(offersEnabled){const button=make("a","Make an offer","button");button.href="/account.html?offer="+encodeURIComponent(item.id);content.push(button,make("p","Delivery is calculated separately."));}else{content.push(make("p","Offers and checkout are not open yet."));}
  openDialog(item.title,content);
 }
 function render(){
@@ -49,6 +49,7 @@ try{
  if(!response.ok)throw new Error("unavailable");
  const body=await response.json();
  if(!Array.isArray(body.items))throw new Error("bad response");
+ offersEnabled=body.offersEnabled===true;
  catalog=body.items.filter(x=>x&&typeof x.title==="string"&&Number.isSafeInteger(x.price)&&x.price>0);loaded=true;render();
 }catch{
  $("catalogStatus").textContent="The collection is not connected yet. Approved pieces will appear here once the marketplace opens.";
