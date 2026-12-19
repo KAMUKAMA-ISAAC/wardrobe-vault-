@@ -68,3 +68,20 @@
 
 .admin-record-list .delete-action{min-height:44px;margin-top:10px}.delete-action:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}.delete-action:disabled:hover{background:var(--surface);color:var(--wine)}
 @media(max-width:760px){.admin-record-list .delete-action{width:100%;margin-right:0}}
+
+/* Administration entry: pair the foreground with its background in every interaction state. */
+.member-bar #adminLink{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+html:not([data-theme="dark"]) .member-bar #adminLink,
+html:not([data-theme="dark"]) .member-bar #adminLink:visited{background:#f8eee8;border-color:#713d4d;color:#542736}
+html:not([data-theme="dark"]) .member-bar #adminLink:hover,
+html:not([data-theme="dark"]) .member-bar #adminLink:focus-visible,
+html:not([data-theme="dark"]) .member-bar #adminLink:active,
+html:not([data-theme="dark"]) .admin-page .member-bar #adminLink{background:#542736;border-color:#542736;color:#fff8f0}
+html:not([data-theme="dark"]) .admin-nav-link[aria-current="page"],
+html:not([data-theme="dark"]) .admin-nav-link[aria-current="page"]:hover,
+html:not([data-theme="dark"]) .admin-nav-link[aria-current="page"]:active,
+html:not([data-theme="dark"]) .admin-nav-link[aria-current="page"]:focus-visible{color:#fff8f0;background:#542736;border-color:#542736}
+html[data-theme="dark"] .member-bar #adminLink:hover,
+html[data-theme="dark"] .member-bar #adminLink:focus-visible,
+html[data-theme="dark"] .member-bar #adminLink:active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.member-bar #adminLink:focus-visible,.admin-nav-link:focus-visible{outline:2px solid var(--wine);outline-offset:3px}
