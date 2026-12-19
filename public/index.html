@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f2e9"><meta name="description" content="Discover exceptional fashion pieces and the stories behind them.">
+<title>Wardrobe Vault — The art of rewearing</title>
+<link rel="stylesheet" href="/styles.css"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#collection">Skip to collection</a>
+<header class="masthead">
+<nav aria-label="Main navigation" class="nav">
+<a class="wordmark" href="/" aria-label="Wardrobe Vault home">WARDROBE<span>VAULT.</span></a>
+<div class="navlinks"><a href="#collection">The collection</a><a href="#sell">Sell a piece</a></div>
+<button class="account" id="accountButton" aria-label="Open account">Account <span aria-hidden="true">↗</span></button>
+</nav>
+</header>
+<main>
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-copy">
+<span class="monogram" aria-hidden="true">WV</span>
+<h1 id="hero-title">A piece of<br><i>someone's story.</i></h1>
+<p>Remarkable pieces, worn by remarkable people. Discover a wardrobe beyond your own.</p>
+<a class="button" href="#collection">Explore the collection <span aria-hidden="true">↗</span></a>
+</div>
+<figure class="hero-image">
+<img src="https://images.unsplash.com/photo-1669428124186-e32d8ed0bb23?auto=format&amp;fit=crop&amp;q=85&amp;w=1400" alt="Editorial portrait of a woman in an elegant black dress" fetchpriority="high" width="1000" height="1400">
+<figcaption>Editorial photography: <a href="https://unsplash.com/photos/a-woman-in-a-black-dress-j1d5BqhzuAY" target="_blank" rel="noopener noreferrer">Ibrahima Toure</a></figcaption>
+</figure>
+</section>
+<section id="collection" class="section collection">
+<div class="section-heading"><h2>The collection</h2><span class="thin-label" id="count" aria-live="polite"></span></div>
+<div class="filters">
+<label class="search-wrap"><span class="sr-only">Search pieces or sellers</span><input id="search" type="search" placeholder="Search pieces, designers, sellers"></label>
+<label class="sort">Sort by <select id="sort"><option value="recent">Latest arrivals</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
+</div>
+<div id="catalogStatus" class="catalog-status" role="status">Loading the collection…</div>
+<div id="items" class="pieces" aria-live="polite"></div>
+</section>
+<section id="sell" class="sell">
+<div class="sell-main">
+<h2>Let your wardrobe<br><i>tell another story.</i></h2>
+<p>Exceptional fashion deserves a second moment. Submit your piece for our team to inspect, photograph and approve.</p>
+<button id="sellButton" class="button light">Sell with Wardrobe Vault <span aria-hidden="true">↗</span></button>
+</div>
+<ol class="process">
+<li><strong>Submit</strong><span>Share your piece and its asking price.</span></li>
+<li><strong>Inspection</strong><span>Our team inspects and photographs the piece.</span></li>
+<li><strong>Listing</strong><span>Approve an exclusive agreement and keep the piece until it sells.</span></li>
+<li><strong>Sale</strong><span>We coordinate collection and delivery, then arrange your payout.</span></li>
+</ol>
+</section>
+</main>
+<footer><a class="wordmark footer-name" href="/">WARDROBE<span>VAULT.</span></a><small>Kampala, Uganda · © <span id="year"></span> Wardrobe Vault</small><a href="#sell">Sell a piece</a></footer>
+<dialog id="detailsDialog" aria-labelledby="dialogTitle"><div class="dialog-inner"><button class="close" id="closeDialog" aria-label="Close">×</button><h2 id="dialogTitle"></h2><div id="dialogBody"></div></div></dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
