@@ -33,9 +33,53 @@ $("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.curr
 $("signOut").addEventListener("click",()=>run(async()=>{const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
 $("submitForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=Object.fromEntries(new FormData(form));await request("/api/member",{...f,action:"submit",askingPrice:Number(f.askingPrice)});form.reset();await refresh();status("Your piece was submitted for review.");});});
+let selectedOfferPiece=null;
 const money=n=>"UGX "+new Intl.NumberFormat("en-UG").format(Number(n));
 const date=n=>n?new Date(n).toLocaleDateString("en-UG",{dateStyle:"medium"}):"";
 function actionButton(title,action){const b=el("button",title,"text-action");b.type="button";b.addEventListener("click",()=>run(action));return b;}
+function updateOfferEstimate(){
+ const field=$("offerForm").elements.baseAmount,n=Number(field.value),item=selectedOfferPiece;
+ if(!item||!Number.isSafeInteger(n)||n<1||n>=item.askingPrice){$("offerEstimate").textContent="Enter an amount below the asking price.";return;}
+ const fee=Math.floor((n*item.buyerFeeBps+5000)/10000);
+ $("offerEstimate").textContent="Estimated total: "+money(n+fee)+" (including "+money(fee)+" buyer fee; delivery separate).";
+}
+$("offerForm").elements.baseAmount.addEventListener("input",updateOfferEstimate);
+$("offerForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{
+ if(!selectedOfferPiece)throw new Error("This piece is unavailable.");
+ const result=await request("/api/offers",{action:"make",listingId:selectedOfferPiece.id,baseAmount:Number(form.elements.baseAmount.value)});
+ form.reset();history.replaceState(null,"","/account.html");await refresh();status("Offer sent. Total including buyer fee: "+money(result.buyerTotal)+".");
+});});
+function offerCard(offer,enabled,checkoutEnabled){
+ const card=el("article",undefined,"listing");
+ const expired=offer.status==="pending"&&Date.parse(offer.expires_at)<=Date.now();
+ card.append(el("h3",offer.title),el("p",(offer.direction==="received"?"Received":"Sent")+" · "+(expired?"expired":offer.status),"subtle"),el("p","Offer: "+money(offer.base_amount)),el("p",offer.direction==="received"?"Seller payout: "+money(Number(offer.base_amount)-Number(offer.seller_fee)):"Buyer total: "+money(Number(offer.base_amount)+Number(offer.buyer_fee))),el("p","Offer expires "+date(offer.expires_at),"subtle"));
+ if(enabled&&!expired&&offer.direction==="received"&&offer.status==="pending"){
+   const actions=el("div",undefined,"actions");
+   const decide=decision=>async()=>{await request("/api/offers",{action:"decide",offerId:offer.id,decision});await refresh();status("Offer "+decision+".");};
+   if(checkoutEnabled)actions.append(actionButton("Accept offer",decide("accepted")));
+   actions.append(actionButton("Reject offer",decide("rejected")));card.append(actions);
+ }
+ return card;
+}
+async function refreshOffers(){
+ show("offersPanel",false);show("makeOfferPanel",false);selectedOfferPiece=null;
+ try{
+   const {offers,enabled,checkoutEnabled}=await request("/api/offers");
+   if(!enabled&&!offers.length)return;
+   show("offersPanel",true);
+   $("offerList").replaceChildren(...(offers.length?offers.map(o=>offerCard(o,enabled,checkoutEnabled)):[el("p","No offers yet.","subtle")]));
+   const wanted=new URLSearchParams(location.search).get("offer");
+   if(!enabled||!wanted)return;
+   const response=await fetch("/api/catalog",{cache:"no-store"});if(!response.ok)throw new Error("Collection unavailable.");
+   const body=await response.json();
+   const item=body.items.find(i=>i.id===wanted);
+   if(!item||!Number.isSafeInteger(item.askingPrice)||!Number.isInteger(item.buyerFeeBps)||item.askingPrice<2){status("This piece is no longer available for offers.");return;}
+   selectedOfferPiece=item;
+   $("offerPieceTitle").textContent=item.title;
+   $("offerForm").elements.baseAmount.max=String(item.askingPrice-1);
+   show("makeOfferPanel",true);updateOfferEstimate();
+ }catch{show("offersPanel",false);if(new URLSearchParams(location.search).has("offer"))status("Offers are currently unavailable. Please try again later.");}
+}
 function listingCard(row){const card=el("article",undefined,"listing");card.append(el("h3",row.title),el("p",row.status.replaceAll("_"," "),"subtle"),el("p",money(row.asking_price)));
  if(row.agreement_id){card.append(el("p","Exclusive period: "+date(row.starts_at)+" – "+date(row.expires_at)));if(row.terms_text)card.append(el("div",row.terms_text,"terms"));if(!row.seller_accepted_at&&Date.parse(row.expires_at)>Date.now())card.append(actionButton("Accept displayed agreement",async()=>{await request("/api/member",{action:"accept_agreement",agreementId:row.agreement_id});await refresh();status("Agreement acceptance recorded.");}));else if(row.seller_accepted_at)card.append(el("p","Accepted "+date(row.seller_accepted_at),"subtle"));}
  return card;
@@ -61,12 +105,13 @@ async function refresh(){
  const session=await auth.getSession();
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
- show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);
+ show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);show("offersPanel",false);
  if(!user){status("Sign in to manage your Wardrobe Vault.");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";
  let member;
  try{member=await request("/api/member");}catch(e){if(e.status!==409)throw e;show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("Set up your public profile.");return;}
  show("vaultPanel",true);status("");const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
+ await refreshOffers();
  if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
 }
 try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}
