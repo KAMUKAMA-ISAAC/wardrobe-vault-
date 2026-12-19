@@ -1,11 +1,31 @@
 import {isPageNavigation,activeTab} from "./navigation.mjs";
+import {installedModes,isInstalledDisplay,installVisible,manualInstallSteps} from "./install-state.mjs";
 const themeButton=document.getElementById("themeButton"),installButton=document.getElementById("installButton");
 let theme="light";try{theme=localStorage.getItem("wv:theme")||"light";}catch{}
 function applyTheme(){document.documentElement.dataset.theme=theme;if(themeButton){themeButton.textContent=theme==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-pressed",String(theme==="dark"));}}
 applyTheme();themeButton?.addEventListener("click",()=>{theme=theme==="dark"?"light":"dark";try{localStorage.setItem("wv:theme",theme);}catch{}applyTheme();});
-let installPrompt;window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;if(installButton)installButton.hidden=false;});
-const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);if(appleMobile&&!navigator.standalone&&installButton)installButton.hidden=false;
-installButton?.addEventListener("click",async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;installButton.hidden=true;}else if(appleMobile&&!navigator.standalone){const dialog=document.getElementById("detailsDialog");if(dialog){document.getElementById("dialogTitle").textContent="Install Wardrobe Vault";const p=document.createElement("p");p.textContent="In Safari, open the Share menu, choose Add to Home Screen, then tap Add.";document.getElementById("dialogBody").replaceChildren(p);if(!dialog.open)dialog.showModal();}}});
+const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const mobileDevice=appleMobile||/Android|Mobile/i.test(navigator.userAgent);
+const compact=matchMedia("(max-width: 700px)");
+const modes=installedModes.map(mode=>matchMedia("(display-mode: "+mode+")"));
+let installPrompt=null,installing=false,accepted=false,seenPrompt=false;
+try{accepted=sessionStorage.getItem("wv:installed-this-session")==="1";}catch{}
+const installed=()=>isInstalledDisplay(navigator.standalone,mode=>modes[installedModes.indexOf(mode)].matches);
+function updateInstall(){if(!installButton)return;installButton.hidden=!installVisible({installed:installed(),accepted,available:!!installPrompt||seenPrompt||typeof navigator.install==="function",mobile:mobileDevice||compact.matches});installButton.disabled=installing;}
+function didInstall(){accepted=true;installPrompt=null;try{sessionStorage.setItem("wv:installed-this-session","1");}catch{}const dialog=document.getElementById("installDialog");if(dialog?.open)dialog.close();updateInstall();}
+function manualInstall(){const dialog=document.getElementById("installDialog"),steps=document.getElementById("installSteps");if(!dialog||!steps||installed()||accepted)return;steps.replaceChildren(...manualInstallSteps(appleMobile).map(step=>{const li=document.createElement("li");li.textContent=step;return li;}));if(!dialog.open)dialog.showModal();}
+document.getElementById("installDone")?.addEventListener("click",()=>document.getElementById("installDialog")?.close());
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();if(installed())return;installPrompt=event;seenPrompt=true;accepted=false;try{sessionStorage.removeItem("wv:installed-this-session");}catch{}updateInstall();});
+window.addEventListener("appinstalled",didInstall);
+for(const mode of [...modes,compact]){if(mode.addEventListener)mode.addEventListener("change",updateInstall);else mode.addListener?.(updateInstall);}
+window.addEventListener("pageshow",updateInstall);updateInstall();
+installButton?.addEventListener("click",async()=>{
+ if(installing||installed()||accepted)return;
+ installing=true;updateInstall();
+ try{if(installPrompt){const prompt=installPrompt;installPrompt=null;const result=await prompt.prompt();const choice=result?.outcome?result:await prompt.userChoice;if(choice?.outcome==="accepted")didInstall();}else if(typeof navigator.install==="function"){await navigator.install();didInstall();}else manualInstall();}
+ catch(error){if(error?.name!=="AbortError")manualInstall();}
+ finally{installing=false;updateInstall();}
+});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
 const root=document.documentElement;
