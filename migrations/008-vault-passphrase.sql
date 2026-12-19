@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS private_vault_settings (id boolean PRIMARY KEY DEFAULT true CHECK (id), passphrase_hash text, salt text, version integer NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now(), CHECK ((passphrase_hash IS NULL) = (salt IS NULL)));
+INSERT INTO private_vault_settings(id) VALUES(true) ON CONFLICT(id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS private_vault_members (profile_id uuid PRIMARY KEY REFERENCES profiles(id), granted boolean NOT NULL DEFAULT false, version integer NOT NULL DEFAULT 0, token_hash text, expires_at timestamptz, failures integer NOT NULL DEFAULT 0 CHECK (failures>=0), retry_at timestamptz, CHECK ((token_hash IS NULL) = (expires_at IS NULL)));
+INSERT INTO private_vault_members(profile_id,granted) SELECT id,true FROM profiles WHERE private_vault_access=true ON CONFLICT(profile_id) DO NOTHING;

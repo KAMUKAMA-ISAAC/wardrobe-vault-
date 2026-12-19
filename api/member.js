@@ -1,3 +1,4 @@
+import {deleteListing} from "../src/server/delete-listing.mjs";
 import {directApproval,publishedReview} from "../src/server/publication.mjs";
 import { allow,bodyObject,HttpError,replyError,requiredText,optionalText,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
@@ -15,9 +16,9 @@ export default async function handler(req,res){
     a.id AS agreement_id,a.starts_at,a.expires_at,a.terms_text,a.seller_accepted_at,a.admin_approved_at
     FROM listings l JOIN pieces p ON p.id=l.piece_id LEFT JOIN LATERAL
     (SELECT id,starts_at,expires_at,terms_text,seller_accepted_at,admin_approved_at FROM agreements WHERE listing_id=l.id ORDER BY created_at DESC LIMIT 1) a ON true
-    WHERE l.seller_id=$1 ORDER BY l.created_at DESC LIMIT 100`,[profile.id]);
+    WHERE l.seller_id=$1 AND l.status<>'removed' ORDER BY l.created_at DESC LIMIT 100`,[profile.id]);
    await transaction(async c=>{await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[profile.id]);await c.query(`INSERT INTO notifications(profile_id,kind,payload) SELECT $1,'seller.new_piece',jsonb_build_object('listingId',l.id::text) FROM seller_follows f JOIN listings l ON l.seller_id=f.seller_id JOIN collection_drops d ON d.id=l.drop_id JOIN profiles s ON s.id=l.seller_id WHERE f.profile_id=$1 AND l.status='published' AND ${publishedReview()} AND d.starts_at<=now() AND f.created_at<=d.starts_at AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.profile_id=$1 AND n.kind='seller.new_piece' AND n.payload->>'listingId'=l.id::text)`,[profile.id]);});
-   const notifications=await db().query("SELECT id,kind,created_at,read_at FROM notifications WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 50",[profile.id]);
+   const notifications=await db().query(`SELECT id,kind,created_at,read_at FROM notifications WHERE profile_id=$1 AND NOT (payload @> '{"deleted":true}'::jsonb) ORDER BY created_at DESC LIMIT 50`,[profile.id]);
    const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.delivery_fee,o.created_at,o.reservation_expires_at,p.title,p.designer,p.category,l.size,l.condition, EXISTS(SELECT 1 FROM pieces rp WHERE rp.source_order_id=o.id) AS resold,CASE WHEN o.buyer_id=$1 THEN 'purchase' ELSE 'sale' END AS direction
      FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[profile.id]);
    return res.status(200).json({profile,listings:listings.rows,notifications:notifications.rows,orders:orders.rows});
@@ -30,6 +31,13 @@ export default async function handler(req,res){
   }
   if(input.action==="read_notifications"){
    const profile=await profileFor(db(),subject);await db().query("UPDATE notifications SET read_at=now() WHERE profile_id=$1 AND read_at IS NULL",[profile.id]);return res.status(200).json({ok:true});
+  }
+  if(input.action==="delete_notification"||input.action==="delete_notifications"){
+   const profile=await profileFor(db(),subject),single=input.action==="delete_notification";
+   await db().query(`UPDATE notifications SET payload=payload||jsonb_build_object('deleted',true),read_at=COALESCE(read_at,now()) WHERE profile_id=$1 AND NOT(payload @> '{"deleted":true}'::jsonb) `+(single?"AND id=$2":""),single?[profile.id,uuid(input.notificationId)]:[profile.id]);return res.status(200).json({ok:true});
+  }
+  if(input.action==="delete_listing"){
+   const id=uuid(input.listingId);const result=await transaction(async c=>{const actor=await profileFor(c,subject);const r=await c.query("SELECT id,seller_id,status FROM listings WHERE id=$1 AND seller_id=$2 FOR UPDATE",[id,actor.id]);if(!r.rowCount)throw new HttpError(404,"Listing not found");return deleteListing(c,r.rows[0],actor.id,{seller:true});});return res.status(200).json(result);
   }
   if(input.action==="submit"){
    const item=submission(input);if(input.publicationConsent!==true)throw new HttpError(400,"Confirm permission to publish your submitted information and photos.");const category=categoryOf(input.category||"Other");const measurements=optionalText(input.measurements,"measurements",300);const preferred=input.preferredAt?futureDate(input.preferredAt,"inspection date"):null;

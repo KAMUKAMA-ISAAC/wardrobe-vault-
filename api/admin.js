@@ -1,3 +1,5 @@
+import {hashPassphrase} from "../src/server/vault-lock.mjs";
+import {deleteListing} from "../src/server/delete-listing.mjs";
 import { allow,bodyObject,HttpError,replyError,requiredText,positiveAmount,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
@@ -17,17 +19,17 @@ export default async function handler(req,res){
     a.id AS agreement_id,a.starts_at,a.expires_at,a.seller_accepted_at,a.admin_approved_at
     FROM listings l JOIN pieces p ON p.id=l.piece_id JOIN profiles s ON s.id=l.seller_id
     LEFT JOIN LATERAL (SELECT id,starts_at,expires_at,seller_accepted_at,admin_approved_at FROM agreements WHERE listing_id=l.id ORDER BY created_at DESC LIMIT 1) a ON true
-    ORDER BY l.created_at DESC LIMIT 200`);
+    WHERE l.status<>'removed' ORDER BY l.created_at DESC LIMIT 200`);
    const fees=await db().query("SELECT buyer_bps,seller_bps FROM fee_settings WHERE id=true");
    const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.created_at,p.title,b.display_name AS buyer,s.display_name AS seller FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id JOIN profiles b ON b.id=o.buyer_id JOIN profiles s ON s.id=o.seller_id ORDER BY o.created_at DESC LIMIT 100`);
    const audit=await db().query("SELECT a.action,a.entity_id,a.created_at,p.display_name FROM audit_events a LEFT JOIN profiles p ON p.id=a.actor_id ORDER BY a.created_at DESC LIMIT 40");
-   const [metrics,profiles,drops,requests,promos]=await Promise.all([
+   const [metrics,profiles,drops,requests,promos,vault]=await Promise.all([
     db().query("SELECT (SELECT count(*) FROM profiles)::int AS members,(SELECT count(*) FROM listings WHERE status IN ('submitted','inspection','agreement'))::int AS pending,(SELECT count(*) FROM listings WHERE status='published')::int AS published,(SELECT count(*) FROM orders WHERE status='closed')::int AS completed,(SELECT COALESCE(sum(buyer_fee+seller_fee),0) FROM orders WHERE status='closed') AS revenue"),
-    db().query("SELECT id,display_name,role,seller_verified_at,private_vault_access FROM profiles ORDER BY created_at DESC LIMIT 200"),
-    db().query("SELECT id,title,starts_at,early_access_at FROM collection_drops ORDER BY starts_at DESC LIMIT 100"),
+    db().query("SELECT p.id,p.display_name,p.role,p.seller_verified_at,COALESCE(m.granted,false) AS private_vault_access FROM profiles p LEFT JOIN private_vault_members m ON m.profile_id=p.id ORDER BY p.created_at DESC LIMIT 200"),
+    db().query("SELECT d.id,d.title,d.starts_at,d.early_access_at,NOT EXISTS(SELECT 1 FROM listings l WHERE l.drop_id=d.id) AS can_delete FROM collection_drops d ORDER BY starts_at DESC LIMIT 100"),
     db().query("SELECT c.id,c.details,c.budget_ugx,c.status,c.created_at,p.display_name FROM concierge_requests c JOIN profiles p ON p.id=c.profile_id ORDER BY c.created_at DESC LIMIT 100"),
-    db().query("SELECT id,code,percentage_bps,starts_at,expires_at FROM promo_drafts ORDER BY created_at DESC LIMIT 100")]);
-   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows,metrics:metrics.rows[0],profiles:profiles.rows,drops:drops.rows,concierge:requests.rows,promos:promos.rows});
+    db().query("SELECT id,code,percentage_bps,starts_at,expires_at FROM promo_drafts ORDER BY created_at DESC LIMIT 100"),db().query("SELECT passphrase_hash IS NOT NULL AS configured FROM private_vault_settings WHERE id=true")]);
+   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows,metrics:metrics.rows[0],profiles:profiles.rows,drops:drops.rows,concierge:requests.rows,promos:promos.rows,vaultConfigured:vault.rows[0]?.configured===true});
   }
   const input=bodyObject(req);
   let uploadedKey;
@@ -37,8 +39,16 @@ export default async function handler(req,res){
    const audit=(action,id)=>c.query("INSERT INTO audit_events(actor_id,action,entity_id) VALUES($1,$2,$3)",[actor.id,action,id]);
    if(input.action==="private_access"){
     const id=uuid(input.profileId);if(typeof input.enabled!=="boolean")throw new HttpError(400,"Invalid access setting");
-    const r=await c.query("UPDATE profiles SET private_vault_access=$2 WHERE id=$1 RETURNING id",[id,input.enabled]);if(!r.rowCount)throw new HttpError(404,"Member not found");await audit("private_vault.access_updated",id);return {ok:true};
+    const r=await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[id]);if(!r.rowCount)throw new HttpError(404,"Member not found");await c.query("INSERT INTO private_vault_members(profile_id,granted) VALUES($1,$2) ON CONFLICT(profile_id) DO UPDATE SET granted=excluded.granted,token_hash=NULL,expires_at=NULL",[id,input.enabled]);await c.query("UPDATE profiles SET private_vault_access=false WHERE id=$1",[id]);await audit("private_vault.access_updated",id);return {ok:true};
    }
+   if(input.action==="set_vault_passphrase"){
+    const value=await hashPassphrase(input.passphrase);await c.query("UPDATE private_vault_settings SET passphrase_hash=$1,salt=$2,version=version+1,updated_at=now() WHERE id=true",[value.hash,value.salt]);await c.query("UPDATE profiles SET private_vault_access=false WHERE private_vault_access=true");await audit("private_vault.passphrase_rotated",null);return {ok:true};
+   }
+   if(input.action==="delete_drop"){
+    const id=uuid(input.dropId);const r=await c.query("DELETE FROM collection_drops d WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM listings l WHERE l.drop_id=d.id) RETURNING id",[id]);if(!r.rowCount)throw new HttpError(409,"Only empty collection drops can be deleted.");await audit("drop.deleted",id);return {ok:true};
+   }
+   if(input.action==="delete_promo"){const id=uuid(input.promoId);const r=await c.query("DELETE FROM promo_drafts WHERE id=$1 RETURNING id",[id]);if(!r.rowCount)throw new HttpError(404,"Draft not found");await audit("promotion.deleted",id);return {ok:true};}
+   if(input.action==="delete_concierge"){const id=uuid(input.requestId);const r=await c.query("DELETE FROM concierge_requests WHERE id=$1 AND status='closed' RETURNING id",[id]);if(!r.rowCount)throw new HttpError(409,"Close the request before deleting.");await audit("concierge.deleted",id);return {ok:true};}
    if(input.action==="create_drop"){
     const title=requiredText(input.title,"collection title",100),starts=futureDate(input.startsAt,"release date"),early=input.earlyAt?futureDate(input.earlyAt,"early access date"):null;
     if(early&&Date.parse(early)>=Date.parse(starts))throw new HttpError(400,"Early access must start before public release");
@@ -71,6 +81,7 @@ export default async function handler(req,res){
    const r=await c.query("SELECT l.*,s.seller_verified_at FROM listings l JOIN profiles s ON s.id=l.seller_id WHERE l.id=$1 FOR UPDATE OF l",[id]);
    const listing=r.rows[0];if(!listing)throw new HttpError(404,"Listing not found");
    const notify=kind=>c.query("INSERT INTO notifications(profile_id,kind,payload) VALUES($1,$2,jsonb_build_object('listingId',$3::text))",[listing.seller_id,kind,id]);
+   if(input.action==="delete_listing")return deleteListing(c,listing,actor.id);
    if(input.action==="approve_listing"){
     const images=await c.query("SELECT count(*) FILTER(WHERE consent_confirmed)::int AS approved, count(*) FILTER(WHERE object_key LIKE 'uploaded/%')::int AS uploaded FROM listing_images WHERE listing_id=$1",[id]);
     const counts=images.rows[0];

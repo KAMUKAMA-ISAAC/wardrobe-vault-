@@ -1,3 +1,4 @@
+import {vaultAccess} from "../src/server/vault-lock.mjs";
 import {directApproval,publishedReview} from "../src/server/publication.mjs";
 import { db } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
@@ -15,11 +16,11 @@ SELECT l.id,p.title,p.designer,p.story,p.category,s.id AS seller_id,s.display_na
 export default async function handler(req,res){
  if(!allow(req,res,["GET"]))return;
  try{
-  let privateAccess=false;
-  if(req.headers.authorization){const {subject}=await verifiedIdentity(req);const profile=await profileFor(db(),subject);const r=await db().query("SELECT private_vault_access FROM profiles WHERE id=$1",[profile.id]);privateAccess=r.rows[0]?.private_vault_access===true;}
+  let privateAccess=false,vault={configured:false,granted:false,unlocked:false,expiresAt:null};
+  if(req.headers.authorization){const {subject}=await verifiedIdentity(req);const profile=await profileFor(db(),subject);vault=await vaultAccess(db(),profile.id,req);privateAccess=vault.unlocked;}
   const result=await db().query(SQL,[privateAccess]);
   const drops=await db().query("SELECT id,title,starts_at,early_access_at FROM collection_drops WHERE starts_at>now() ORDER BY starts_at LIMIT 10");
   const fees=await db().query("SELECT buyer_bps,seller_bps FROM fee_settings WHERE id=true");
-  return res.status(200).json({offersEnabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",checkoutEnabled:false,privateAccess,fees:fees.rows[0],drops:drops.rows,items:result.rows.map(row=>({...publicListing(row),askingPrice:Number(row.asking_price),buyerFeeBps:Number(row.buyer_bps)}))});
+  return res.status(200).json({offersEnabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",checkoutEnabled:false,privateAccess,vault,fees:fees.rows[0],drops:drops.rows,items:result.rows.map(row=>({...publicListing(row),askingPrice:Number(row.asking_price),buyerFeeBps:Number(row.buyer_bps)}))});
  }catch(error){return replyError(res,error);}
 }
