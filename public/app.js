@@ -38,7 +38,7 @@ function render(){
    const btn=make("button");btn.type="button";btn.addEventListener("click",()=>showPiece(item));
    const media=make("div",undefined,"piece-media");const img=image(item);
    if(img)media.append(img);else media.textContent="Photography pending";
-   btn.append(media,make("h3",item.title,"piece-name"),make("p",[item.designer,item.size,item.seller].filter(Boolean).join(" · "),"piece-meta"),make("p",price(item.price),"piece-price"));
+   btn.append(media,make("h3",item.title,"piece-name"),make("p",[item.designer,item.size,item.seller].filter(Boolean).join(" · "),"piece-meta"),make("p",price(item.price),"piece-price"),make("span","View piece","piece-cta"));
    card.append(btn);return card;
  }));
 }
