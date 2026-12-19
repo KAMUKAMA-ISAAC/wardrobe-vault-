@@ -9,7 +9,7 @@ mountFilePickers();
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
-if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece.";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
+if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 let auth,signUp=new URLSearchParams(location.search).get("signup")==="1",busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
 function status(msg){$("accountStatus").textContent=msg;}
 function errorMessage(error){return typeof error?.message==="string"?error.message:"Please try again."}

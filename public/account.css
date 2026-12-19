@@ -126,3 +126,37 @@ html[data-theme="dark"] .member-bar #adminLink:active{background:var(--accent);b
  .admin-navigation .admin-nav-link:last-child:nth-child(odd){grid-column:1/-1}
  .member-bar,.admin-page .member-bar{padding:13px}
 }
+
+/* Consistent top-level page title, form headings and back-office section hierarchy. */
+.account-main .account-intro{min-width:0}
+.account-main .account-intro h1{font-family:var(--heading-face);font-weight:400;letter-spacing:var(--title-track);line-height:1.08;color:var(--title-color);margin:0;overflow-wrap:break-word;text-wrap:balance}
+.account-main:has(#memberPanel:not([hidden])) .account-intro,.account-loading .account-intro{display:block;margin:0 0 26px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+.account-main:has(#memberPanel:not([hidden])) .account-intro h1,.account-loading .account-intro h1{font-size:clamp(46px,5.1vw,72px);line-height:1.08;text-align:left}
+.admin-page .account-main:has(#memberPanel:not([hidden])) .account-intro h1,.admin-page.account-loading .account-intro h1{font-size:clamp(45px,4.6vw,66px)}
+.account-main:has(#authPanel:not([hidden])) .account-intro{gap:24px;align-items:stretch;min-width:0}
+.account-main:has(#authPanel:not([hidden])) .account-intro h1{font-size:clamp(49px,5.1vw,80px);line-height:1.07;text-align:left}
+.account-panel>h2,.admin-content .admin-block>h3{font-family:var(--heading-face);font-weight:400;letter-spacing:var(--section-track);text-align:left;line-height:1.12;overflow-wrap:break-word;text-wrap:balance;color:var(--title-color);margin:0 0 22px;padding:0 0 13px;border-bottom:1px solid var(--line)}
+.account-panel>h2{font-size:clamp(32px,3.25vw,47px)}
+#authPanel>h2,#profilePanel>h2,#adminDenied>h2{font-size:clamp(36px,4vw,52px);line-height:1.1}
+.admin-content .admin-block>h3{font-size:clamp(32px,3.4vw,48px);margin:0 0 22px}
+.admin-content .admin-settings h3,.account-panel .listing h3,.account-panel .listing h4,.account-panel #offerPieceTitle{font-family:var(--heading-face);font-weight:400;line-height:1.15;letter-spacing:-.01em;overflow-wrap:break-word;text-wrap:pretty}
+.admin-content .admin-settings h3{font-size:clamp(26px,2.7vw,34px);margin:0 0 15px}
+.account-panel .listing h3,.account-panel #offerPieceTitle{font-size:clamp(25px,2.6vw,32px)}
+.admin-card-heading h4{font-family:var(--heading-face);font-size:clamp(25px,2.5vw,33px);font-weight:400}
+@media(min-width:701px) and (max-width:900px){
+ .account-main:has(#authPanel:not([hidden])) .account-intro h1{font-size:clamp(42px,5vw,50px)}
+}
+@media(max-width:760px){
+ .account-main:has(#memberPanel:not([hidden])) .account-intro,.account-loading .account-intro{margin:0 0 22px;padding:0 0 15px}
+ .account-main:has(#memberPanel:not([hidden])) .account-intro h1,.account-loading .account-intro h1,.admin-page .account-main:has(#memberPanel:not([hidden])) .account-intro h1,.admin-page.account-loading .account-intro h1{font-size:clamp(39px,9.25vw,57px);line-height:1.1;text-align:center}
+ .account-panel>h2,.admin-content .admin-block>h3{font-size:clamp(30px,7.5vw,40px);line-height:1.12;margin:0 0 18px;padding-bottom:12px}
+ #authPanel>h2,#profilePanel>h2,#adminDenied>h2{font-size:clamp(34px,8.5vw,43px);text-align:left}
+ .admin-content .admin-settings h3{font-size:29px;margin-bottom:13px}
+ .account-panel .listing h3,.account-panel #offerPieceTitle{font-size:26px}
+ .admin-card-heading h4{font-size:25px}
+}
+@media(max-width:700px){
+ .account-main:has(#authPanel:not([hidden])) .account-intro{gap:18px;margin:0 0 22px}
+ .account-main:has(#authPanel:not([hidden])) .account-intro h1{text-align:center;font-size:clamp(40px,9.8vw,58px);line-height:1.08}
+}
+@media(max-width:350px){.account-main:has(#memberPanel:not([hidden])) .account-intro h1,.admin-page .account-main:has(#memberPanel:not([hidden])) .account-intro h1{font-size:37px}.account-panel>h2,.admin-content .admin-block>h3{font-size:30px}}
