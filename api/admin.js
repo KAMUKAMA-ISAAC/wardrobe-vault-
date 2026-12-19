@@ -3,6 +3,7 @@ import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
 import { storePhoto, removePhoto, storeCover } from "../src/server/photos.mjs";
 import { futureDate,allowedFulfillment } from "../src/domain/shop.mjs";
+import { directApproval,checkDirectReview } from "../src/server/publication.mjs";
 import { requireTransition } from "../src/domain/workflow.mjs";
 export default async function handler(req,res){
  if(!allow(req,res,["GET","POST"]))return;
@@ -10,7 +11,7 @@ export default async function handler(req,res){
   const {subject}=await verifiedIdentity(req);
   if(req.method==="GET"){
    await profileFor(db(),subject,{admin:true});
-   const result=await db().query(`SELECT l.id,CASE WHEN l.status='published' AND a.expires_at<=now() THEN 'expired' ELSE l.status END AS status,l.asking_price,l.inspection_at,l.approved_at,p.title,p.category,l.drop_id,(SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status,s.id AS seller_id,s.display_name,s.seller_verified_at,
+   const result=await db().query(`SELECT l.id,CASE WHEN l.status='published' AND NOT ${directApproval()} AND a.expires_at<=now() THEN 'expired' ELSE l.status END AS status,l.asking_price,l.inspection_at,l.approved_at,p.title,p.designer,p.story,p.category,l.size,l.condition,l.measurements,l.created_at,l.drop_id,${directApproval()} AS direct_approval,(SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status,s.id AS seller_id,s.display_name,s.seller_verified_at,
     (SELECT count(*)::int FROM listing_images i WHERE i.listing_id=l.id AND i.consent_confirmed=true) AS photo_count,
     (SELECT COALESCE(json_agg(json_build_object('id',i.id,'key',i.object_key,'alt',i.alt_text,'approved',i.consent_confirmed) ORDER BY i.sort_order,i.id),'[]'::json) FROM listing_images i WHERE i.listing_id=l.id AND i.object_key LIKE 'uploaded/%') AS photos,
     a.id AS agreement_id,a.starts_at,a.expires_at,a.seller_accepted_at,a.admin_approved_at
@@ -70,6 +71,28 @@ export default async function handler(req,res){
    const r=await c.query("SELECT l.*,s.seller_verified_at FROM listings l JOIN profiles s ON s.id=l.seller_id WHERE l.id=$1 FOR UPDATE OF l",[id]);
    const listing=r.rows[0];if(!listing)throw new HttpError(404,"Listing not found");
    const notify=kind=>c.query("INSERT INTO notifications(profile_id,kind,payload) VALUES($1,$2,jsonb_build_object('listingId',$3::text))",[listing.seller_id,kind,id]);
+   if(input.action==="approve_listing"){
+    const images=await c.query("SELECT count(*) FILTER(WHERE consent_confirmed)::int AS approved, count(*) FILTER(WHERE object_key LIKE 'uploaded/%')::int AS uploaded FROM listing_images WHERE listing_id=$1",[id]);
+    const counts=images.rows[0];
+    
+    checkDirectReview(listing,{approvedPhotos:counts.approved,uploadedPhotos:counts.uploaded,confirmPermission:input.confirmPhotoPermission===true});
+    if(input.confirmPhotoPermission===true){
+     await c.query("UPDATE listing_images SET consent_confirmed=true WHERE listing_id=$1 AND object_key LIKE 'uploaded/%'",[id]);await audit("listing.photo_permission_confirmed",id);
+    }
+    // An actual seller-accepted agreement, if present, retains its original expiry.
+    const prior=await c.query("SELECT id,seller_accepted_at,starts_at,expires_at FROM agreements WHERE listing_id=$1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[id]);
+    let legacy=false;
+    if(prior.rows[0]?.seller_accepted_at){
+     const agreement=prior.rows[0];
+     if(listing.status!=="agreement"||!listing.inspection_at||Date.parse(agreement.starts_at)>Date.now()||Date.parse(agreement.expires_at)<=Date.now())throw new HttpError(409,"The accepted agreement must be current and inspection completed.");
+     await c.query("UPDATE agreements SET admin_approved_at=now() WHERE id=$1",[agreement.id]);legacy=true;
+    }
+    // No inspection date or seller agreement is fabricated for directly reviewed submissions.
+    await c.query("UPDATE listings SET status='published',approved_at=now(),approved_by=$2 WHERE id=$1",[id,actor.id]);
+    await audit(legacy?"listing.published":"listing.direct_approved",id);await notify("listing.published");
+    if(!listing.drop_id)await c.query("INSERT INTO notifications(profile_id,kind,payload) SELECT profile_id,'seller.new_piece',jsonb_build_object('listingId',$2::text) FROM seller_follows WHERE seller_id=$1",[listing.seller_id,id]);
+    return {id,status:"published"};
+   }
    if(input.action==="assign_drop"){
     if(!["submitted","inspection","agreement"].includes(listing.status))throw new HttpError(409,"Assign a drop before publication");
     const dropId=input.dropId?uuid(input.dropId):null;if(dropId&&!(await c.query("SELECT id FROM collection_drops WHERE id=$1 AND starts_at>now()",[dropId])).rowCount)throw new HttpError(409,"Choose an upcoming drop");
@@ -89,7 +112,7 @@ export default async function handler(req,res){
     await c.query("UPDATE listings SET status='agreement',approved_at=NULL,approved_by=NULL WHERE id=$1",[id]);await audit("agreement.renewal_prepared",id);await notify("agreement.prepared");return {id,status:"agreement"};
    }
    if(input.action==="approve_photo"){
-    if(!["inspection","agreement"].includes(listing.status))throw new HttpError(409,"Start inspection before approving photos");
+    if(!["submitted","inspection","agreement"].includes(listing.status))throw new HttpError(409,"Photography can be approved during review");
     if(input.consentConfirmed!==true)throw new HttpError(400,"Photo permission is required");
     const imageId=uuid(input.imageId);
     const r=await c.query("UPDATE listing_images SET consent_confirmed=true WHERE id=$1 AND listing_id=$2 AND object_key LIKE 'uploaded/%' RETURNING id",[imageId,id]);
@@ -120,7 +143,7 @@ export default async function handler(req,res){
     await c.query("UPDATE listings SET status='published',approved_at=now(),approved_by=$2 WHERE id=$1",[id,actor.id]);await audit("listing.published",id);await notify("listing.published");if(!listing.drop_id)await c.query("INSERT INTO notifications(profile_id,kind,payload) SELECT profile_id,'seller.new_piece',jsonb_build_object('listingId',$2::text) FROM seller_follows WHERE seller_id=$1",[listing.seller_id,id]);return {id,status:"published"};
    }
    if(input.action==="add_photo"){
-    if(!["inspection","agreement"].includes(listing.status))throw new HttpError(409,"Photography is recorded during review");
+    if(!["submitted","inspection","agreement"].includes(listing.status))throw new HttpError(409,"Photography is recorded during review");
     if(input.consentConfirmed!==true)throw new HttpError(400,"Photo consent is required");
     const alt=requiredText(input.altText,"photo description",200);
     const count=await c.query("SELECT count(*)::int AS total FROM listing_images WHERE listing_id=$1",[id]);

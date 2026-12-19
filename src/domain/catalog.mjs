@@ -7,5 +7,5 @@ export function safeCatalogImage(value,earlyAccess=false){
 export function publicListing(row){
  const unit=Number(row.asking_price),fees=quote(unit,Number(row.buyer_bps),Number(row.seller_bps)),earlyAccess=row.early_access===true;
  const photos=(Array.isArray(row.images)?row.images:[{key:row.image_url,alt:row.title}]).map(p=>({url:safeCatalogImage(p.key,earlyAccess),alt:String(p.alt||row.title)})).filter(p=>p.url);
- return {id:row.id,title:row.title,designer:row.designer,story:row.story,seller:row.seller,sellerId:row.seller_id,size:row.size,condition:row.condition,category:row.category||"Other",measurements:row.measurements||null,price:fees.buyerTotal,currency:"UGX",imageUrl:photos[0]?.url||null,photos,verified:true,earlyAccess,dropTitle:row.drop_title||null,releaseAt:row.drop_starts_at||null};
+ return {id:row.id,title:row.title,designer:row.designer,story:row.story,seller:row.seller,sellerId:row.seller_id,size:row.size,condition:row.condition,category:row.category||"Other",measurements:row.measurements||null,price:fees.buyerTotal,currency:"UGX",imageUrl:photos[0]?.url||null,photos,verified:true,reviewType:row.direct_approval===true?'admin_review':'inspection',earlyAccess,dropTitle:row.drop_title||null,releaseAt:row.drop_starts_at||null};
 }

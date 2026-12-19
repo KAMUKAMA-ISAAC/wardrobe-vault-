@@ -1,3 +1,4 @@
+import {directApproval,publishedReview} from "../src/server/publication.mjs";
 import { allow,bodyObject,HttpError,replyError,requiredText,optionalText,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
@@ -10,12 +11,12 @@ export default async function handler(req,res){
   const {subject}=await verifiedIdentity(req);
   if(req.method==="GET"){
    const profile=await profileFor(db(),subject);
-   const listings=await db().query(`SELECT l.id,l.status,l.asking_price,l.size,l.condition,p.title,p.designer,p.category,l.measurements, (SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status, (SELECT count(*)::int FROM listing_images WHERE listing_id=l.id) AS photo_count,
+   const listings=await db().query(`SELECT l.id,l.status,${directApproval()} AS direct_approval,l.asking_price,l.size,l.condition,p.title,p.designer,p.category,l.measurements, (SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status, (SELECT count(*)::int FROM listing_images WHERE listing_id=l.id) AS photo_count,
     a.id AS agreement_id,a.starts_at,a.expires_at,a.terms_text,a.seller_accepted_at,a.admin_approved_at
     FROM listings l JOIN pieces p ON p.id=l.piece_id LEFT JOIN LATERAL
     (SELECT id,starts_at,expires_at,terms_text,seller_accepted_at,admin_approved_at FROM agreements WHERE listing_id=l.id ORDER BY created_at DESC LIMIT 1) a ON true
     WHERE l.seller_id=$1 ORDER BY l.created_at DESC LIMIT 100`,[profile.id]);
-   await transaction(async c=>{await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[profile.id]);await c.query(`INSERT INTO notifications(profile_id,kind,payload) SELECT $1,'seller.new_piece',jsonb_build_object('listingId',l.id::text) FROM seller_follows f JOIN listings l ON l.seller_id=f.seller_id JOIN collection_drops d ON d.id=l.drop_id JOIN profiles s ON s.id=l.seller_id WHERE f.profile_id=$1 AND l.status='published' AND l.approved_at IS NOT NULL AND l.inspection_at IS NOT NULL AND s.seller_verified_at IS NOT NULL AND d.starts_at<=now() AND f.created_at<=d.starts_at AND EXISTS(SELECT 1 FROM agreements a WHERE a.listing_id=l.id AND a.seller_accepted_at IS NOT NULL AND a.admin_approved_at IS NOT NULL AND a.starts_at<=now() AND a.expires_at>now()) AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.profile_id=$1 AND n.kind='seller.new_piece' AND n.payload->>'listingId'=l.id::text)`,[profile.id]);});
+   await transaction(async c=>{await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[profile.id]);await c.query(`INSERT INTO notifications(profile_id,kind,payload) SELECT $1,'seller.new_piece',jsonb_build_object('listingId',l.id::text) FROM seller_follows f JOIN listings l ON l.seller_id=f.seller_id JOIN collection_drops d ON d.id=l.drop_id JOIN profiles s ON s.id=l.seller_id WHERE f.profile_id=$1 AND l.status='published' AND ${publishedReview()} AND d.starts_at<=now() AND f.created_at<=d.starts_at AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.profile_id=$1 AND n.kind='seller.new_piece' AND n.payload->>'listingId'=l.id::text)`,[profile.id]);});
    const notifications=await db().query("SELECT id,kind,created_at,read_at FROM notifications WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 50",[profile.id]);
    const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.delivery_fee,o.created_at,o.reservation_expires_at,p.title,p.designer,p.category,l.size,l.condition, EXISTS(SELECT 1 FROM pieces rp WHERE rp.source_order_id=o.id) AS resold,CASE WHEN o.buyer_id=$1 THEN 'purchase' ELSE 'sale' END AS direction
      FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[profile.id]);
@@ -31,7 +32,7 @@ export default async function handler(req,res){
    const profile=await profileFor(db(),subject);await db().query("UPDATE notifications SET read_at=now() WHERE profile_id=$1 AND read_at IS NULL",[profile.id]);return res.status(200).json({ok:true});
   }
   if(input.action==="submit"){
-   const item=submission(input);const category=categoryOf(input.category||"Other");const measurements=optionalText(input.measurements,"measurements",300);const preferred=input.preferredAt?futureDate(input.preferredAt,"inspection date"):null;
+   const item=submission(input);if(input.publicationConsent!==true)throw new HttpError(400,"Confirm permission to publish your submitted information and photos.");const category=categoryOf(input.category||"Other");const measurements=optionalText(input.measurements,"measurements",300);const preferred=input.preferredAt?futureDate(input.preferredAt,"inspection date"):null;
    const alt=input.photo?requiredText(input.altText,"photo description",200):null;
    let uploadedKey;let result;
    try{result=await transaction(async c=>{
@@ -39,16 +40,17 @@ export default async function handler(req,res){
     let previousPiece=null,sourceOrder=null;if(input.sourceOrderId){sourceOrder=uuid(input.sourceOrderId);const prior=await c.query("SELECT l.piece_id FROM orders o JOIN listings l ON l.id=o.listing_id WHERE o.id=$1 AND o.buyer_id=$2 AND o.status='closed' FOR UPDATE OF o",[sourceOrder,profile.id]);if(!prior.rowCount)throw new HttpError(409,"Only a completed purchase can be resold");previousPiece=prior.rows[0].piece_id;if((await c.query("SELECT id FROM pieces WHERE source_order_id=$1",[sourceOrder])).rowCount)throw new HttpError(409,"This order has already been submitted for resale");}
     const p=await c.query("INSERT INTO pieces(original_owner_id,title,designer,story,category,previous_piece_id,source_order_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",[profile.id,item.title,item.designer,item.story,category,previousPiece,sourceOrder]);
     const l=await c.query("INSERT INTO listings(piece_id,seller_id,asking_price,size,condition,measurements) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status",[p.rows[0].id,profile.id,item.askingPrice,item.size,item.condition,measurements]);
-    if(input.photo){uploadedKey=await storePhoto(input.photo);await c.query("INSERT INTO listing_images(listing_id,object_key,alt_text,consent_confirmed) VALUES($1,$2,$3,false)",[l.rows[0].id,uploadedKey,alt]);}
+    if(input.photo){uploadedKey=await storePhoto(input.photo);await c.query("INSERT INTO listing_images(listing_id,object_key,alt_text,consent_confirmed) VALUES($1,$2,$3,true)",[l.rows[0].id,uploadedKey,alt]);}
     if(preferred)await c.query("INSERT INTO inspection_requests(listing_id,preferred_at) VALUES($1,$2)",[l.rows[0].id,preferred]);
-    await c.query("INSERT INTO audit_events(actor_id,action,entity_id) VALUES($1,'listing.submitted',$2)",[profile.id,l.rows[0].id]);
+    await c.query("INSERT INTO audit_events(actor_id,action,entity_id,details) VALUES($1,'listing.submitted',$2,jsonb_build_object('publicationConsent',true))",[profile.id,l.rows[0].id]);
     return l.rows[0];
    });}catch(error){if(uploadedKey)await removePhoto(uploadedKey).catch(()=>{});throw error;}
    return res.status(201).json({listing:result});
   }
   if(input.action==="add_submission_photo"){
+   if(input.publicationConsent!==true)throw new HttpError(400,"Confirm photo publication permission.");
    const id=uuid(input.listingId),alt=requiredText(input.altText,"photo description",200);let key;
-   try{await transaction(async c=>{const profile=await profileFor(c,subject);const r=await c.query("SELECT id,status FROM listings WHERE id=$1 AND seller_id=$2 FOR UPDATE",[id,profile.id]);if(!r.rowCount)throw new HttpError(404,"Listing not found");if(r.rows[0].status!=="submitted")throw new HttpError(409,"Photos can be added before inspection");const count=await c.query("SELECT count(*)::int AS total FROM listing_images WHERE listing_id=$1",[id]);if(count.rows[0].total>=10)throw new HttpError(409,"Maximum 10 photos");key=await storePhoto(input.photo);await c.query("INSERT INTO listing_images(listing_id,object_key,alt_text,consent_confirmed,sort_order) VALUES($1,$2,$3,false,$4)",[id,key,alt,count.rows[0].total]);});}catch(error){if(key)await removePhoto(key).catch(()=>{});throw error;}return res.status(200).json({ok:true});
+   try{await transaction(async c=>{const profile=await profileFor(c,subject);const r=await c.query("SELECT id,status FROM listings WHERE id=$1 AND seller_id=$2 FOR UPDATE",[id,profile.id]);if(!r.rowCount)throw new HttpError(404,"Listing not found");if(r.rows[0].status!=="submitted")throw new HttpError(409,"Photos can be added before inspection");const count=await c.query("SELECT count(*)::int AS total FROM listing_images WHERE listing_id=$1",[id]);if(count.rows[0].total>=10)throw new HttpError(409,"Maximum 10 photos");key=await storePhoto(input.photo);await c.query("INSERT INTO listing_images(listing_id,object_key,alt_text,consent_confirmed,sort_order) VALUES($1,$2,$3,true,$4)",[id,key,alt,count.rows[0].total]);});}catch(error){if(key)await removePhoto(key).catch(()=>{});throw error;}return res.status(200).json({ok:true});
   }
   if(input.action==="request_inspection"){
    const id=uuid(input.listingId),when=futureDate(input.preferredAt,"inspection date");
@@ -58,11 +60,11 @@ export default async function handler(req,res){
    const agreementId=uuid(input.agreementId);
    const listing=await transaction(async c=>{
     const profile=await profileFor(c,subject);
-    const r=await c.query(`SELECT a.id,a.listing_id,a.seller_accepted_at,a.expires_at,l.status FROM agreements a
+    const r=await c.query(`SELECT a.id,a.listing_id,a.seller_accepted_at,a.expires_at,l.status,${directApproval()} AS direct_approval FROM agreements a
       JOIN listings l ON l.id=a.listing_id WHERE a.id=$1 AND l.seller_id=$2 AND a.id=(SELECT id FROM agreements WHERE listing_id=l.id ORDER BY created_at DESC LIMIT 1) FOR UPDATE OF l,a`,[agreementId,profile.id]);
     const row=r.rows[0];
     if(!row)throw new HttpError(404,"Agreement not found");
-    if(!["agreement","published","expired"].includes(row.status)||Date.parse(row.expires_at)<=Date.now())throw new HttpError(409,"Agreement no longer available");
+    if(row.direct_approval===true||!["agreement","published","expired"].includes(row.status)||Date.parse(row.expires_at)<=Date.now())throw new HttpError(409,"Agreement no longer available");
     if(!row.seller_accepted_at){
      await c.query("UPDATE agreements SET seller_accepted_at=now() WHERE id=$1",[agreementId]);
      await c.query("INSERT INTO audit_events(actor_id,action,entity_id) VALUES($1,'agreement.accepted',$2)",[profile.id,agreementId]);

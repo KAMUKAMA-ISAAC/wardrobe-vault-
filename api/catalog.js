@@ -1,15 +1,15 @@
+import {directApproval,publishedReview} from "../src/server/publication.mjs";
 import { db } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
 import { publicListing } from "../src/domain/catalog.mjs";
 import { allow,replyError } from "../src/server/http.mjs";
 const SQL=`
-SELECT l.id,p.title,p.designer,p.story,p.category,s.id AS seller_id,s.display_name AS seller,l.size,l.condition,l.measurements,l.asking_price,f.buyer_bps,f.seller_bps,
+SELECT l.id,p.title,p.designer,p.story,p.category,s.id AS seller_id,s.display_name AS seller,l.size,l.condition,l.measurements,l.asking_price,${directApproval()} AS direct_approval,f.buyer_bps,f.seller_bps,
  d.title AS drop_title,d.starts_at AS drop_starts_at,COALESCE(d.starts_at>now(),false) AS early_access,
  (SELECT COALESCE(json_agg(json_build_object('key',i.object_key,'alt',i.alt_text) ORDER BY i.sort_order,i.id),'[]'::json) FROM listing_images i WHERE i.listing_id=l.id AND i.consent_confirmed=true) AS images
  FROM listings l JOIN pieces p ON p.id=l.piece_id JOIN profiles s ON s.id=l.seller_id CROSS JOIN fee_settings f
  LEFT JOIN collection_drops d ON d.id=l.drop_id
- JOIN LATERAL(SELECT a.starts_at,a.expires_at FROM agreements a WHERE a.listing_id=l.id AND a.seller_accepted_at IS NOT NULL AND a.admin_approved_at IS NOT NULL ORDER BY a.expires_at DESC LIMIT 1) a ON true
- WHERE l.status='published' AND l.approved_at IS NOT NULL AND l.inspection_at IS NOT NULL AND s.seller_verified_at IS NOT NULL AND a.starts_at<=now() AND a.expires_at>now()
+ WHERE l.status='published' AND ${publishedReview()}
  AND (d.id IS NULL OR d.starts_at<=now() OR ($1::boolean AND d.early_access_at<=now()))
  ORDER BY l.approved_at DESC,l.id DESC LIMIT 100`;
 export default async function handler(req,res){

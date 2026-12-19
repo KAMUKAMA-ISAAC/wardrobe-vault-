@@ -1,11 +1,11 @@
+import {directApproval,publishedReview} from "../src/server/publication.mjs";
 import { allow,bodyObject,HttpError,replyError,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
 import { buyerOffer,offerDecision } from "../src/domain/offers.mjs";
 async function lockListing(c,id){
- const r=await c.query(`SELECT l.id,l.seller_id,l.asking_price,l.status,a.expires_at,
-  (l.approved_at IS NOT NULL AND l.inspection_at IS NOT NULL AND p.seller_verified_at IS NOT NULL
-   AND a.expires_at IS NOT NULL AND a.expires_at>now() AND NOT EXISTS(SELECT 1 FROM collection_drops d WHERE d.id=l.drop_id AND d.starts_at>now())) AS eligible
+ const r=await c.query(`SELECT l.id,l.seller_id,l.asking_price,l.status,a.expires_at,${directApproval()} AS direct_approval,
+  (${publishedReview('l','p')} AND NOT EXISTS(SELECT 1 FROM collection_drops d WHERE d.id=l.drop_id AND d.starts_at>now())) AS eligible
   FROM listings l JOIN profiles p ON p.id=l.seller_id LEFT JOIN LATERAL
   (SELECT expires_at FROM agreements WHERE listing_id=l.id AND seller_accepted_at IS NOT NULL AND admin_approved_at IS NOT NULL
    AND starts_at<=now() AND expires_at>now() ORDER BY expires_at DESC LIMIT 1) a ON true
@@ -47,7 +47,7 @@ export default async function handler(req,res){
     if(decision==="accepted"){
      if(process.env.CHECKOUT_ENABLED!=="true")throw new HttpError(503,"Checkout is not open yet");
      const r=await c.query(`INSERT INTO orders(listing_id,offer_id,buyer_id,seller_id,base_amount,buyer_fee,seller_fee,reservation_expires_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,LEAST(now()+interval '24 hours',$8::timestamptz)) RETURNING id`,[listing.id,offer.id,offer.buyer_id,actor.id,offer.base_amount,offer.buyer_fee,offer.seller_fee,listing.expires_at]);
+     VALUES($1,$2,$3,$4,$5,$6,$7,LEAST(now()+interval '24 hours',COALESCE($8::timestamptz,now()+interval '24 hours'))) RETURNING id`,[listing.id,offer.id,offer.buyer_id,actor.id,offer.base_amount,offer.buyer_fee,offer.seller_fee,listing.expires_at]);
      await c.query("UPDATE listings SET status='reserved' WHERE id=$1",[listing.id]);
      await c.query("UPDATE offers SET status='rejected' WHERE listing_id=$1 AND id<>$2 AND status='pending'",[listing.id,offerId]);
      await c.query("UPDATE offers SET status='accepted' WHERE id=$1",[offerId]);

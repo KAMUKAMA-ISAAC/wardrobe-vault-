@@ -1,3 +1,4 @@
+import {publishedReview} from "../src/server/publication.mjs";
 import { allow,bodyObject,HttpError,replyError,requiredText,positiveAmount,uuid } from "../src/server/http.mjs";
 import { db,transaction } from "../src/server/database.mjs";
 import { verifiedIdentity,profileFor } from "../src/server/identity.mjs";
@@ -18,7 +19,7 @@ export default async function handler(req,res){
    const listingId=uuid(input.listingId),kind=input.kind;if(!["wishlist","bag"].includes(kind)||typeof input.enabled!=="boolean")throw new HttpError(400,"Invalid saved item");
    await transaction(async c=>{
     if(!input.enabled){await c.query("DELETE FROM saved_listings WHERE profile_id=$1 AND listing_id=$2 AND kind=$3",[actor.id,listingId,kind]);return;}
-    const allowed=await c.query(`SELECT l.id FROM listings l JOIN profiles s ON s.id=l.seller_id JOIN profiles viewer ON viewer.id=$2 LEFT JOIN collection_drops d ON d.id=l.drop_id WHERE l.id=$1 AND l.status='published' AND l.approved_at IS NOT NULL AND l.inspection_at IS NOT NULL AND s.seller_verified_at IS NOT NULL AND (d.id IS NULL OR d.starts_at<=now() OR (viewer.private_vault_access AND d.early_access_at<=now())) AND EXISTS(SELECT 1 FROM agreements a WHERE a.listing_id=l.id AND a.seller_accepted_at IS NOT NULL AND a.admin_approved_at IS NOT NULL AND a.starts_at<=now() AND a.expires_at>now())`,[listingId,actor.id]);
+    const allowed=await c.query(`SELECT l.id FROM listings l JOIN profiles s ON s.id=l.seller_id JOIN profiles viewer ON viewer.id=$2 LEFT JOIN collection_drops d ON d.id=l.drop_id WHERE l.id=$1 AND l.status='published' AND ${publishedReview()} AND (d.id IS NULL OR d.starts_at<=now() OR (viewer.private_vault_access AND d.early_access_at<=now()))`,[listingId,actor.id]);
     if(!allowed.rowCount)throw new HttpError(409,"This piece is not available");
     const n=await c.query("SELECT count(*)::int AS n FROM saved_listings WHERE profile_id=$1",[actor.id]);if(n.rows[0].n>=300)throw new HttpError(409,"Your saved pieces are full");
     await c.query("INSERT INTO saved_listings(profile_id,listing_id,kind) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[actor.id,listingId,kind]);
