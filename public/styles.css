@@ -139,3 +139,52 @@ html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .
 @media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui),(display-mode:window-controls-overlay){.install-app-button{display:none!important}}
 
 .vault-unlock-form{display:grid;gap:14px;margin-top:24px}.vault-unlock-form label{display:grid;gap:8px;font-size:14px;font-weight:600}.vault-unlock-form input{width:100%;min-height:48px;border:1px solid var(--control-border);border-radius:var(--control-radius);padding:12px;background:var(--surface);color:var(--ink)}.vault-unlock-form .button{width:100%}.vault-unlock-form .dialog-status:empty{display:none}
+
+/* Mobile editorial polish: comfortable controls, uncropped photography and consistent spacing. */
+@media(max-width:700px){
+ html{scrollbar-gutter:auto;scroll-padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
+ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .nav{padding:14px clamp(14px,4.4vw,24px);gap:10px;grid-template-columns:minmax(0,1fr) auto}
+ .nav .wordmark{min-width:0;gap:7px}
+ .nav .header-actions .account{min-width:78px;min-height:46px;padding:10px 13px}
+ .nav:has(.install-app-button:not([hidden])){grid-template-columns:1fr;gap:12px}
+ .nav:has(.install-app-button:not([hidden])) .wordmark{justify-self:center}
+ .nav:has(.install-app-button:not([hidden])) .wordmark .brand-symbol{width:42px;height:42px}
+ .nav:has(.install-app-button:not([hidden])) .wordmark .brand-primary{font-size:28px}
+ .nav:has(.install-app-button:not([hidden])) .header-actions{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%}
+ .nav:has(.install-app-button:not([hidden])) .header-actions>*{width:100%;min-width:0;min-height:46px;font-size:13px}
+ .hero{padding:28px clamp(14px,4.4vw,24px) 32px;gap:22px}
+ .hero-copy{padding:0 5px 0;text-align:center;align-items:center}
+ .hero h1{font-size:clamp(45px,11.9vw,74px);line-height:1.01}
+ .hero-copy .button{margin-top:22px;min-height:52px}
+ .hero-image{padding:8px;border-radius:5px}
+ .hero-image img{height:auto;aspect-ratio:1456/1084;object-fit:contain}
+ .section{padding:32px clamp(14px,4.4vw,24px) 42px}
+ .section-heading h2{font-size:clamp(38px,9.6vw,57px)}
+ .shop-tools{gap:8px}
+ .shop-tools button{min-height:48px;border-radius:11px}
+ .filters{border-radius:14px;padding:13px;gap:12px}
+ .filters .search-wrap input,.filters .sort select{border-radius:9px;min-height:48px}
+ .pieces{gap:14px 10px}
+ .piece{padding:8px;border-radius:12px;display:flex;flex-direction:column}
+ .piece-media{border-radius:7px}
+ .piece-name{font-size:clamp(23px,6.4vw,34px);line-height:1.08}
+ .piece .piece-cta{min-width:0;margin-top:12px}
+ .piece .save-piece{min-width:0;min-height:46px;margin-top:auto;padding:10px 5px;white-space:normal}
+ .piece .piece-view{margin-bottom:8px}
+ .mobile-tabs{gap:5px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+ .mobile-tabs a{min-height:55px;border-radius:10px;line-height:1.2;padding:7px 3px;font-size:11px;gap:5px}
+ .mobile-tabs a svg{width:21px;height:21px}
+ .mobile-tabs a[aria-current="page"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+ .concierge-section{margin-inline:clamp(14px,4.4vw,24px);border-radius:14px}
+ .sell{padding:36px clamp(18px,5vw,28px)}
+ .sell h2{text-align:center}
+ dialog{width:calc(100% - 24px);border-radius:15px;max-height:calc(90dvh - env(safe-area-inset-bottom,0px))}
+ .dialog-inner{padding:20px 16px}
+}
+@media(max-width:350px){
+ .pieces{grid-template-columns:1fr;gap:15px}
+ .mobile-tabs{gap:4px;padding-inline:6px}
+ .mobile-tabs a{font-size:10px}
+ .nav .wordmark .brand-primary{font-size:24px}
+}
