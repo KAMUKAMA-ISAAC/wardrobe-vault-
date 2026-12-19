@@ -1,6 +1,6 @@
 import { createAuthClient } from "@neon/auth";
 import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
-import {photoAccept,photoHelp,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
+import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
 import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -19,7 +19,7 @@ async function request(path,data){
  return body;
 }
 async function run(action){if(busy)return;busy=true;const buttons=[...document.querySelectorAll("button")].filter(b=>!b.disabled);for(const b of buttons)b.disabled=true;document.documentElement.setAttribute("data-action-pending","");try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of buttons)if(b.isConnected)b.disabled=false;document.documentElement.removeAttribute("data-action-pending");updateCooldown();}}
-function authMode(){$("cooldownStatus").textContent="";$("authSubmit").disabled=busy;show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+function authMode(){$("cooldownStatus").textContent="";$("authSubmit").disabled=busy;show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
 function recoveryMode(on){
  show("authForm",!on);show("switchAuth",!on);show("socialOptions",!on&&(googleAvailable||appleAvailable));show("recoveryPanel",on);
  if(on){$("authTitle").textContent="Reset your password";show("recoveryEmailForm",true);show("recoveryCodeForm",false);$("recoveryEmailForm").elements.email.value=$("authForm").elements.email.value;recoveryEmail="";$("recoveryCodeForm").reset();}
@@ -136,12 +136,12 @@ function adminCard(row){
   const actions=el("div",undefined,"admin-decision-actions");
   const approve=actionButton("Approve & publish",()=>{if(!row.seller_verified_at)throw new Error("Verify the seller first.");if(approved===0&&!perm?.checked)throw new Error("Confirm photo permission or add an authorized photo first.");return mutateAdmin({action:"approve_listing",listingId:row.id,confirmPhotoPermission:perm?.checked===true});});approve.className="button";
   const reject=actionButton("Reject piece",()=>{if(!window.confirm("Reject this piece? It will remain private."))return;return mutateAdmin({action:"reject",listingId:row.id});});reject.classList.add("admin-reject");
-  actions.append(approve,reject);review.append(actions);if(row.drop_id)review.append(el("p","This piece is assigned to an exclusive drop and will appear publicly at its release time.","subtle"));card.append(review);
- }else if(row.direct_approval)card.append(el("p","Approved for the public collection","subtle"));else if(row.expires_at)card.append(el("p","Agreement expires "+date(row.expires_at),"subtle"));
+  actions.append(approve,reject);review.append(actions);if(row.drop_id)review.append(el("p","Exclusive drop · Scheduled release","subtle"));card.append(review);
+ }else if(!row.direct_approval&&row.expires_at)card.append(el("p","Agreement expires "+date(row.expires_at),"subtle"));
  const detail=el("details",undefined,"listing-details");detail.append(el("summary","Review photos & additional options"));card.append(detail);
  const actions=el("div",undefined,"actions");detail.append(actions);
  const action=(title,data)=>actions.append(actionButton(title,()=>mutateAdmin({listingId:row.id,...data})));
- if(["submitted","inspection"].includes(row.status)){if(row.preferred_at)card.append(el("p","Requested inspection: "+new Date(row.preferred_at).toLocaleString("en-UG"),"subtle"));const input=el("input");input.type="datetime-local";input.setAttribute("aria-label","Confirmed inspection time");const box=el("div",undefined,"admin-form");box.append(input,actionButton("Confirm inspection time",()=>{if(!input.value)throw new Error("Choose a date and time.");return mutateAdmin({action:"schedule_inspection",listingId:row.id,scheduledAt:new Date(input.value).toISOString()});}));detail.append(box);}
+ if(["submitted","inspection"].includes(row.status)){const input=el("input");input.type="datetime-local";input.setAttribute("aria-label","Confirmed inspection time");const box=el("div",undefined,"admin-form");box.append(input,actionButton("Confirm inspection time",()=>{if(!input.value)throw new Error("Choose a date and time.");return mutateAdmin({action:"schedule_inspection",listingId:row.id,scheduledAt:new Date(input.value).toISOString()});}));detail.append(box);}
  if(["submitted","inspection","agreement"].includes(row.status)&&adminDrops.length){const select=el("select");select.setAttribute("aria-label","Exclusive drop");const none=el("option","No exclusive drop");none.value="";select.append(none);for(const d of adminDrops.filter(d=>Date.parse(d.starts_at)>Date.now())){const opt=el("option",d.title);opt.value=d.id;select.append(opt);}select.value=row.drop_id||"";const box=el("div",undefined,"admin-form");box.append(select,actionButton("Assign collection drop",()=>mutateAdmin({action:"assign_drop",listingId:row.id,dropId:select.value||null})));detail.append(box);}
  
  if(row.status==="submitted")action("Start inspection",{action:"start_inspection"});
@@ -152,7 +152,7 @@ function adminCard(row){
  if(["submitted","inspection","agreement"].includes(row.status)){
   const file=el("input");file.type="file";file.accept=photoAccept;file.setAttribute("aria-label","Choose approved photo");
   const preview=el("img",undefined,"upload-preview");preview.alt="Selected photo preview";preview.hidden=true;
-  const note=el("p",photoHelp,"subtle");
+  const note=el("p","","subtle");note.setAttribute("role","status");
   let encoded="",selection=0;
   file.addEventListener("change",async()=>{
    const version=++selection;encoded="";preview.hidden=true;preview.removeAttribute("src");
@@ -164,7 +164,7 @@ function adminCard(row){
   });
   const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");alt.maxLength=200;
   const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);
-  const title=el("label","Approved item photo ("+row.photo_count+" saved)");title.append(file);
+  const title=el("label","Approved photo (up to 30 MB)");title.append(file);
   const b=el("div",undefined,"admin-form photo-upload");b.append(title,note,preview,alt,label,actionButton("Upload approved photo",async()=>{
     if(!encoded)throw new Error("Choose a valid photo before uploading.");if(!alt.value.trim())throw new Error("Enter a photo description.");if(!consent.checked)throw new Error("Confirm permission first.");
     status("Uploading photo…");await request("/api/admin",{action:"add_photo",listingId:row.id,photo:encoded,altText:alt.value,consentConfirmed:true});await refresh();status("Photo uploaded and saved.");
@@ -223,10 +223,10 @@ async function refresh(){
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
  const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();}show("authPanel",!user);show("memberPanel",!!user);
- if(!user){finishAccountLoading();clearAdminRecords();status(adminPage?"Sign in with your authorized administrator account.":sellingPage?"Sign in or create an account to submit your piece.":"Sign in to manage your Wardrobe Vault.");return;}
+ if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage);
  let member;
- try{member=await request("/api/member");}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("Set up your public profile.");return;}
+ try{member=await request("/api/member");}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
  if(adminPage){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
   const openIds=new Set([...document.querySelectorAll("#adminListings details[open]")].map(n=>n.closest("[data-listing-id]")?.dataset.listingId));

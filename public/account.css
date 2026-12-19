@@ -38,3 +38,7 @@
 #authPanel:not([hidden]),#profilePanel:not([hidden]),#adminDenied:not([hidden]),#memberPanel:not([hidden]),#recoveryPanel:not([hidden]),#authForm:not([hidden]),#recoveryCodeForm:not([hidden]),#recoveryEmailForm:not([hidden]),#submitForm fieldset:not([hidden]),[data-admin-section]:not([hidden]){animation:wv-panel-in var(--motion-page) var(--motion-ease) both}
 #adminPanel[aria-busy="true"] .admin-content{cursor:progress}
 @media(prefers-reduced-motion:reduce){.account-loading-card>div::after{animation:none!important;display:none}}
+
+/* Compact, caption-free shortcuts and status spacing. */
+.admin-shortcut{min-height:64px;padding:15px 20px}.admin-overview-actions{margin-top:20px}.photo-upload p:empty,#sellerPhotoStatus:empty,#sellerEstimate:empty,#offerEstimate:empty,#cooldownStatus:empty{display:none}
+@media(max-width:760px){.admin-shortcut{min-height:54px;padding:12px 15px}}
