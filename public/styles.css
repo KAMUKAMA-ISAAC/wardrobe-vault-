@@ -243,3 +243,10 @@ html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
  .mobile-tabs a span{white-space:nowrap;overflow-wrap:normal}
 }
 @media(max-width:360px){.mobile-tabs{gap:3px;padding-inline:4px}.mobile-tabs a{font-size:10px;padding-inline:1px}}
+
+/* Keep mobile collection controls free of numeric badges. */
+@media(max-width:700px){
+  .collection .shop-tools #savedCount,
+  .collection .shop-tools #bagCount,
+  .collection .section-heading #count{display:none;}
+}
