@@ -11,7 +11,6 @@ function openDialog(title,contents){
 }
 $("closeDialog").addEventListener("click",()=>$("detailsDialog").close());
 $("accountButton").addEventListener("click",()=>location.assign("/account.html"));
-$("sellButton").addEventListener("click",()=>location.assign("/account.html"));
 function safeImage(value){if(typeof value==="string"&&/^\/api\/photo\?id=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value))return value;try{const u=new URL(value);return u.protocol==="https:"&&u.username===""&&u.password===""?u.href:null;}catch{return null}}
 function image(item,cls){const src=safeImage(item.imageUrl);if(!src)return null;const img=make("img");img.src=src;img.alt=item.title;img.loading="lazy";img.className=cls||"";return img}
 function showPiece(item){

@@ -2,6 +2,8 @@ import { createAuthClient } from "@neon/auth";
 import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
+if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece.";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 let auth,signUp=false,busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
 function status(msg){$("accountStatus").textContent=msg;}
 function errorMessage(error){return typeof error?.message==="string"?error.message:"Please try again."}
@@ -26,7 +28,7 @@ async function sendRecovery(email){const r=await auth.forgetPassword.emailOtp({e
 $("recoveryEmailForm").addEventListener("submit",e=>{e.preventDefault();const email=e.currentTarget.elements.email.value.trim();run(()=>sendRecovery(email));});
 $("resendCode").addEventListener("click",()=>{if(recoveryEmail)run(()=>sendRecovery(recoveryEmail));});
 $("recoveryCodeForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);if(f.get("password")!==f.get("confirm"))throw new Error("The passwords do not match.");if(!recoveryEmail)throw new Error("Request a new code first.");const r=await auth.emailOtp.resetPassword({email:recoveryEmail,otp:String(f.get("otp")),password:String(f.get("password"))});if(r.error)throw new Error("The code may be invalid or expired. Try again or request a new code.");form.reset();recoveryMode(false);status("Password updated. Please sign in with your new password.");});});
-function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+"/account.html"});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
+function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+(sellingPage?"/sell":"/account.html")});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
 $("googleSignIn").addEventListener("click",()=>{if(googleAvailable)social("google");});
 $("appleSignIn").addEventListener("click",()=>{if(appleAvailable)social("apple");});
 $("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
@@ -144,11 +146,11 @@ async function refresh(){
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
  show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);show("offersPanel",false);show("ordersPanel",false);show("notificationsPanel",false);
- if(!user){status("Sign in to manage your Wardrobe Vault.");return;}
- $("memberIdentity").textContent=user.name||user.email||"Signed in";
+ if(!user){status(sellingPage?"Sign in or create an account to submit your piece.":"Sign in to manage your Wardrobe Vault.");return;}
+ $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage);
  let member;
  try{member=await request("/api/member");}catch(e){if(e.status!==409)throw e;show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("Set up your public profile.");return;}
- show("vaultPanel",true);status("");const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
+ show("vaultPanel",true);show("myListingsPanel",!sellingPage);status("");if(sellingPage)return;const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
  renderMemberExtras(member);await refreshOffers();
  if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);if(r.fees){$("feesForm").elements.buyer.value=r.fees.buyer_bps/100;$("feesForm").elements.seller.value=r.fees.seller_bps/100;}$("adminOrders").replaceChildren(...(r.orders.length?r.orders.map(o=>orderCard(o,true)):[el("p","No orders yet.","subtle")]));$("adminAudit").replaceChildren(...(r.audit.length?r.audit.map(a=>el("p",a.action+" · "+(a.display_name||"System")+" · "+date(a.created_at),"subtle")):[el("p","No activity yet.","subtle")]));$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
 }

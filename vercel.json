@@ -25,5 +25,15 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/sell",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/sell.html",
+      "destination": "/account.html"
+    }
   ]
 }
