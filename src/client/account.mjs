@@ -16,7 +16,12 @@ const personId=/^[0-9a-f-]{36}$/i.test(pageParams.get("person")||"")?pageParams.
 const socialPage=!adminPage&&!sellingPage&&!profilePage&&(pageParams.has("people")||Boolean(personId));
 const socialList=["discover","followers","following"].includes(pageParams.get("people"))?pageParams.get("people"):personId?"followers":"discover";
 if(socialPage){document.title=(personId?"Member profile":"People")+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=personId?"Member profile":"People";$("sellBackLink").textContent="My vault";}
-if(profilePage){document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";}
+if(profilePage){
+ document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";
+ const compactProfile=matchMedia("(max-width: 760px)"), memberPanel=$("memberPanel"), controls=memberPanel.querySelector(".member-bar"), profilePanel=$("profileDetailsPanel");
+ const placeControls=()=>{if(compactProfile.matches)profilePanel.after(controls);else memberPanel.prepend(controls);};
+ placeControls();compactProfile.addEventListener("change",placeControls);
+}
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 let auth,signUp=new URLSearchParams(location.search).get("signup")==="1",busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
