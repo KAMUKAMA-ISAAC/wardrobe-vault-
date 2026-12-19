@@ -160,3 +160,5 @@ html[data-theme="dark"] .member-bar #adminLink:active{background:var(--accent);b
  .account-main:has(#authPanel:not([hidden])) .account-intro h1{text-align:center;font-size:clamp(40px,9.8vw,58px);line-height:1.08}
 }
 @media(max-width:350px){.account-main:has(#memberPanel:not([hidden])) .account-intro h1,.admin-page .account-main:has(#memberPanel:not([hidden])) .account-intro h1{font-size:37px}.account-panel>h2,.admin-content .admin-block>h3{font-size:30px}}
+
+@media(max-width:760px){.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #sellBackLink{grid-column:1/-1;grid-row:2}.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #themeButton,.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #signOut{grid-row:3}}
