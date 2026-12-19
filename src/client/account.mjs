@@ -95,7 +95,27 @@ function adminCard(row){
   const condition=el("input");condition.placeholder="Inspection condition";condition.setAttribute("aria-label","Inspection condition");const box=el("div",undefined,"admin-form");box.append(condition,actionButton("Record inspection",()=>mutateAdmin({action:"record_inspection",listingId:row.id,condition:condition.value})));card.append(box);
   if(row.inspection_at&&row.seller_verified_at){const terms=el("textarea");terms.placeholder="Reviewed agreement terms";terms.setAttribute("aria-label","Agreement terms");const b=el("div",undefined,"admin-form");b.append(terms,actionButton("Prepare agreement",()=>mutateAdmin({action:"prepare_agreement",listingId:row.id,terms:terms.value})));card.append(b);}
  }
- if(["inspection","agreement"].includes(row.status)){const url=el("input");url.type="url";url.placeholder="Approved photo HTTPS URL";url.setAttribute("aria-label","Approved photo URL");const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);const b=el("div",undefined,"admin-form");b.append(url,alt,label,actionButton("Add approved photo",()=>mutateAdmin({action:"add_photo",listingId:row.id,imageUrl:url.value,altText:alt.value,consentConfirmed:consent.checked})));card.append(b);}
+ if(["inspection","agreement"].includes(row.status)){
+  const file=el("input");file.type="file";file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Choose approved photo");
+  const preview=el("img",undefined,"upload-preview");preview.alt="Selected photo preview";preview.hidden=true;
+  const note=el("p","JPEG, PNG or WebP. Maximum 3 MB.","subtle");
+  let encoded="",selection=0;
+  file.addEventListener("change",async()=>{
+   const version=++selection;encoded="";preview.hidden=true;preview.removeAttribute("src");
+   const chosen=file.files?.[0];if(!chosen){note.textContent="Choose a photo.";return;}
+   if(chosen.size>3000000||!["image/jpeg","image/png","image/webp"].includes(chosen.type)){note.textContent="Choose a JPEG, PNG or WebP photo under 3 MB.";return;}
+   try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(chosen);});
+    if(version!==selection)return;encoded=String(data).split(",")[1];preview.src=String(data);preview.hidden=false;note.textContent=chosen.name;
+   }catch{if(version===selection)note.textContent="Could not read this photo. Choose another file.";}
+  });
+  const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");alt.maxLength=200;
+  const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);
+  const title=el("label","Approved item photo ("+row.photo_count+" saved)");title.append(file);
+  const b=el("div",undefined,"admin-form photo-upload");b.append(title,note,preview,alt,label,actionButton("Upload approved photo",async()=>{
+    if(!encoded)throw new Error("Choose a valid photo before uploading.");if(!alt.value.trim())throw new Error("Enter a photo description.");if(!consent.checked)throw new Error("Confirm permission first.");
+    status("Uploading photo…");await request("/api/admin",{action:"add_photo",listingId:row.id,photo:encoded,altText:alt.value,consentConfirmed:true});await refresh();status("Photo uploaded and saved.");
+  }));card.append(b);
+ }
  if(row.status==="agreement"&&row.seller_accepted_at)action("Publish listing",{action:"publish",agreementId:row.agreement_id});
  if(["submitted","inspection","agreement"].includes(row.status))action("Reject listing",{action:"reject"});
  if(["published","expired"].includes(row.status))action("Remove listing",{action:"remove"});

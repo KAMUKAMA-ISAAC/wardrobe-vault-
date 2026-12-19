@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node --check public/app.js && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && node --check api/auth-config.js && node --check api/offers.js && node --check src/client/account.mjs && npm test && esbuild src/client/account.mjs --bundle --platform=browser --format=esm --minify --outfile=public/account-bundle.js"
+    "build": "node --check public/app.js && node --check api/photo.js && node --check src/server/photos.mjs && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && node --check api/auth-config.js && node --check api/offers.js && node --check src/client/account.mjs && npm test && esbuild src/client/account.mjs --bundle --platform=browser --format=esm --minify --outfile=public/account-bundle.js"
   },
   "engines": {
     "node": ">=20"
@@ -13,7 +13,8 @@
   "dependencies": {
     "pg": "^8.16.3",
     "jose": "^6.1.0",
-    "@neon/auth": "0.9.0"
+    "@neon/auth": "0.9.0",
+    "@aws-sdk/client-s3": "^3.950.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
