@@ -9,7 +9,12 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefine
 mountFilePickers();
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
-const profilePage=!adminPage&&!sellingPage&&new URLSearchParams(location.search).get("profile")==="1";
+const pageParams=new URLSearchParams(location.search);
+const profilePage=!adminPage&&!sellingPage&&pageParams.get("profile")==="1";
+const personId=/^[0-9a-f-]{36}$/i.test(pageParams.get("person")||"")?pageParams.get("person"):"";
+const socialPage=!adminPage&&!sellingPage&&!profilePage&&(pageParams.has("people")||Boolean(personId));
+const socialList=["discover","followers","following"].includes(pageParams.get("people"))?pageParams.get("people"):personId?"followers":"discover";
+if(socialPage){document.title=(personId?"Member profile":"People")+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=personId?"Member profile":"People";$("sellBackLink").textContent="My vault";}
 if(profilePage){document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";}
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
@@ -185,7 +190,7 @@ function adminCard(row){
  card.append(deleteButton("Delete listing","Delete this listing from Wardrobe Vault? Orders and audit records will be preserved.",()=>mutateAdmin({action:"delete_listing",listingId:row.id}),row.can_delete===true));
  return card;
 }
-const notificationNames={"offer.received":"New offer received","offer.accepted":"Your offer was accepted","offer.rejected":"Your offer was declined","inspection.started":"Inspection started","agreement.prepared":"Your listing agreement is ready","listing.published":"Your piece was published","listing.rejected":"Your piece was declined","listing.removed":"Your listing was removed","seller.new_piece":"A seller you follow has a new piece","inspection.scheduled":"Your inspection time was confirmed","concierge.updated":"Your concierge request has been updated","order.updated":"Your order status has been updated"};
+const notificationNames={"member.followed":"You have a new follower","offer.received":"New offer received","offer.accepted":"Your offer was accepted","offer.rejected":"Your offer was declined","inspection.started":"Inspection started","agreement.prepared":"Your listing agreement is ready","listing.published":"Your piece was published","listing.rejected":"Your piece was declined","listing.removed":"Your listing was removed","seller.new_piece":"A seller you follow has a new piece","inspection.scheduled":"Your inspection time was confirmed","concierge.updated":"Your concierge request has been updated","order.updated":"Your order status has been updated"};
 $("deleteNotifications").addEventListener("click",()=>{if(window.confirm("Delete all your notifications?"))run(async()=>{await request("/api/member",{action:"delete_notifications"});await refresh();status("Notifications deleted.");});});
 $("vaultPassphraseForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const passphrase=form.elements.passphrase.value;if(passphrase!==form.elements.confirm.value)throw new Error("The passphrases do not match.");if(!window.confirm("Set the Private Vault passphrase? Existing unlock sessions will expire."))return;await request("/api/admin",{action:"set_vault_passphrase",passphrase});form.reset();await refresh();status("Private Vault locked with the new passphrase.");});});
 $("readNotifications").addEventListener("click",()=>run(async()=>{await request("/api/member",{action:"read_notifications"});await refresh();status("Notifications marked as read.");}));
@@ -227,7 +232,34 @@ function renderAdminExtras(r){$("vaultConfiguration").textContent=r.vaultConfigu
 }
 let renderedUser=null;
 function finishAccountLoading(){document.body.classList.remove("account-loading");show("accountLoading",false);}
-function hideWorkspace(){for(const id of ["profilePanel","profileDetailsPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
+function hideWorkspace(){for(const id of ["profilePanel","profileDetailsPanel","socialPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
+let peopleOffset=0,peopleQuery="",peopleData=null;
+const personHref=id=>"/account.html?person="+encodeURIComponent(id);
+const peopleHref=(list,id="")=>"/account.html?people="+list+(id?"&person="+encodeURIComponent(id):"");
+function personLink(label,href,cls="text-action"){const a=el("a",label,cls);a.href=href;return a;}
+function personInitials(name){return String(name||"Member").trim().split(/\s+/u).slice(0,2).map(x=>Array.from(x)[0]?.toLocaleUpperCase()||"").join("")||"WV";}
+function followControl(person,selfId){
+ if(person.id===selfId)return el("span","You","profile-role");
+ const control=actionButton(person.followed_by_me?"Following":"Follow",async()=>{await request("/api/community",{action:"follow",profileId:person.id,enabled:!person.followed_by_me});await loadPeople(false);});
+ control.className=person.followed_by_me?"text-action follow-control is-following":"button follow-control";control.setAttribute("aria-pressed",String(person.followed_by_me));control.setAttribute("aria-label",(person.followed_by_me?"Unfollow ":"Follow ")+person.display_name);return control;
+}
+function renderPersonSummary(data){
+ const p=data.person,showPerson=Boolean(personId);show("personSummary",showPerson);
+ if(showPerson){$("personAvatar").textContent=personInitials(p.display_name);$("personName").textContent=p.display_name;show("personVerification",p.verified_seller);$("personFollowers").textContent=p.followers_count;$("personFollowing").textContent=p.following_count;$("personFollowersLink").href=peopleHref("followers",p.id);$("personFollowingLink").href=peopleHref("following",p.id);const actions=[followControl(p,data.selfId)];if(p.verified_seller)actions.push(personLink("View wardrobe","/?seller="+encodeURIComponent(p.id)));$("personActions").replaceChildren(...actions);}
+ for(const [id,list] of [["discoverPeopleTab","discover"],["followersTab","followers"],["followingTab","following"]]){const a=$(id);a.href=peopleHref(list,list==="discover"?"":personId);if(list===socialList)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
+}
+function peopleCard(person,selfId){
+ const row=el("article",undefined,"people-card"),avatar=el("div",personInitials(person.display_name),"people-avatar");avatar.setAttribute("aria-hidden","true");const info=el("div",undefined,"people-info"),name=personLink(person.display_name,person.id===selfId?"/account.html?profile=1":personHref(person.id),"people-name");info.append(name);if(person.verified_seller)info.append(el("span","Verified seller","people-verified"));info.append(el("span",person.followers_count+" "+(person.followers_count===1?"follower":"followers"),"people-counter"));row.append(avatar,info,followControl(person,selfId));return row;
+}
+async function loadPeople(append=false){
+ if(!append)peopleOffset=0;
+ const q=new URLSearchParams({mode:"social",list:socialList,q:peopleQuery,offset:String(peopleOffset)});if(personId)q.set("person",personId);
+ const data=await request("/api/community?"+q);peopleData=data;renderPersonSummary(data);const rows=data.people.map(p=>peopleCard(p,data.selfId));
+ if(!append)$("peopleList").replaceChildren(...(rows.length?rows:[el("p","No people found.","subtle")]));else $("peopleList").append(...rows);
+ show("peopleMore",data.hasMore);peopleOffset=data.nextOffset;
+}
+$("peopleSearchForm").addEventListener("submit",e=>{e.preventDefault();peopleQuery=String(new FormData(e.currentTarget).get("search")||"").trim();run(()=>loadPeople());});
+$("peopleMore").addEventListener("click",()=>run(()=>loadPeople(true)));
 function renderProfile(user,profile){
  const view=profileView(user,profile);
  $("profileAvatar").textContent=view.initials;$("profileDisplayName").textContent=view.name;$("profileRole").textContent=view.role;
@@ -241,11 +273,12 @@ async function refresh(){
  const user=session.data?.user;
  const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();$("profileFeedback").textContent="";$("editProfileForm").reset();}show("authPanel",!user);show("memberPanel",!!user);
  if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
- $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage);
+ $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage||socialPage);
  let member;
  try{member=await request("/api/member");}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
  $("memberIdentity").textContent=member.profile?.display_name||user.name||user.email||"Signed in";
- if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);status("");return;}
+ if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
+ if(socialPage){hideWorkspace();show("socialPanel",true);finishAccountLoading();status("");await loadPeople();return;}
  if(adminPage){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
   const openIds=new Set([...document.querySelectorAll("#adminListings details[open]")].map(n=>n.closest("[data-listing-id]")?.dataset.listingId));
