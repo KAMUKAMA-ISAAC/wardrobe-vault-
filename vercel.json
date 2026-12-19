@@ -34,6 +34,14 @@
     {
       "source": "/sell.html",
       "destination": "/account.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/account.html"
+    },
+    {
+      "source": "/admin.html",
+      "destination": "/account.html"
     }
   ]
 }
