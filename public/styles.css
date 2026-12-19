@@ -73,15 +73,7 @@ html[data-theme="dark"]{--surface:#252120;--surface-alt:#372f2c;--accent:#582d3b
 
 /* Restrained motion, native navigation, no artificial delays. */
 :root{--motion-fast:150ms;--motion-page:220ms;--motion-ease:cubic-bezier(.2,.75,.25,1);scrollbar-gutter:stable}
-@view-transition{navigation:auto}
-@supports (selector(::view-transition-old(root))){
- .masthead{view-transition-name:app-header}.mobile-tabs{view-transition-name:app-tabs}
- ::view-transition-group(*){animation-duration:var(--motion-page);animation-timing-function:var(--motion-ease)}
- ::view-transition-old(root){animation:wv-fade-out 150ms ease-out both}
- ::view-transition-new(root){animation:wv-page-in var(--motion-page) var(--motion-ease) both}
- ::view-transition-old(app-header),::view-transition-old(app-tabs),::view-transition-new(app-header),::view-transition-new(app-tabs){animation-duration:var(--motion-fast)}
-}
-@supports not (selector(::view-transition-old(root))){main{animation:wv-page-in var(--motion-page) var(--motion-ease) both}}
+main{animation:wv-page-in var(--motion-page) var(--motion-ease) both}
 @keyframes wv-fade-out{to{opacity:0}}@keyframes wv-page-in{from{opacity:.78}to{opacity:1}}
 @keyframes wv-panel-in{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes wv-dialog-in{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -102,4 +94,4 @@ dialog[open]::backdrop{animation:wv-page-in var(--motion-page) var(--motion-ease
 .mobile-tabs a:active,.button:active,.account:active,.text-action:active,.admin-nav-link:active{filter:brightness(.93)}
 .catalog-status[aria-busy="true"]{position:relative;overflow:hidden}
 .catalog-status[aria-busy="true"]::after{content:"";position:absolute;height:3px;bottom:0;left:0;width:30%;background:var(--wine);animation:wv-progress 1.15s linear infinite;opacity:.7}
-@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}main,dialog[open],dialog[open]::backdrop{animation:none!important}html[data-navigation-pending]::after,html[data-action-pending]::after,.catalog-status[aria-busy="true"]::after{animation:none!important;transform:none!important;width:100%;opacity:.65;transition:none!important}}
+@media(prefers-reduced-motion:reduce){main,dialog[open],dialog[open]::backdrop{animation:none!important}html[data-navigation-pending]::after,html[data-action-pending]::after,.catalog-status[aria-busy="true"]::after{animation:none!important;transform:none!important;width:100%;opacity:.65;transition:none!important}}
