@@ -1,7 +1,7 @@
 import { createAuthClient } from "@neon/auth";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-let auth,signUp=false,busy=false;
+let auth,signUp=false,busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
 function status(msg){$("accountStatus").textContent=msg;}
 function errorMessage(error){return typeof error?.message==="string"?error.message:"Please try again."}
 async function request(path,data){
@@ -12,9 +12,24 @@ async function request(path,data){
  return body;
 }
 async function run(action){if(busy)return;busy=true;for(const b of document.querySelectorAll("button"))b.disabled=true;try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of document.querySelectorAll("button"))b.disabled=false;}}
-function authMode(){show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+function authMode(){show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+function recoveryMode(on){
+ show("authForm",!on);show("switchAuth",!on);show("socialOptions",!on&&(googleAvailable||appleAvailable));show("recoveryPanel",on);
+ if(on){$("authTitle").textContent="Reset your password";show("recoveryEmailForm",true);show("recoveryCodeForm",false);$("recoveryEmailForm").elements.email.value=$("authForm").elements.email.value;recoveryEmail="";$("recoveryCodeForm").reset();}
+ else{recoveryEmail="";$("recoveryCodeForm").reset();authMode();}
+}
+$("togglePassword").addEventListener("click",()=>{const input=$("passwordInput"),visible=input.type==="password";input.type=visible?"text":"password";$("togglePassword").textContent=visible?"Hide":"Show";$("togglePassword").setAttribute("aria-label",visible?"Hide password":"Show password");$("togglePassword").setAttribute("aria-pressed",String(visible));});
+$("forgotPassword").addEventListener("click",()=>{if(recoveryAvailable){recoveryMode(true);status("");}});
+$("backToSignIn").addEventListener("click",()=>{recoveryMode(false);status("");});
+async function sendRecovery(email){const r=await auth.forgetPassword.emailOtp({email});if(r.error)throw new Error("Unable to request a code right now. Please try again later.");recoveryEmail=email;show("recoveryEmailForm",false);show("recoveryCodeForm",true);status("If the address is registered, a verification code will be sent. Check your inbox.");}
+$("recoveryEmailForm").addEventListener("submit",e=>{e.preventDefault();const email=e.currentTarget.elements.email.value.trim();run(()=>sendRecovery(email));});
+$("resendCode").addEventListener("click",()=>{if(recoveryEmail)run(()=>sendRecovery(recoveryEmail));});
+$("recoveryCodeForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);if(f.get("password")!==f.get("confirm"))throw new Error("The passwords do not match.");if(!recoveryEmail)throw new Error("Request a new code first.");const r=await auth.emailOtp.resetPassword({email:recoveryEmail,otp:String(f.get("otp")),password:String(f.get("password"))});if(r.error)throw new Error("The code may be invalid or expired. Try again or request a new code.");form.reset();recoveryMode(false);status("Password updated. Please sign in with your new password.");});});
+function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+"/account.html"});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
+$("googleSignIn").addEventListener("click",()=>{if(googleAvailable)social("google");});
+$("appleSignIn").addEventListener("click",()=>{if(appleAvailable)social("apple");});
 $("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
-$("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);const data={email:String(f.get("email")),password:String(f.get("password"))};const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);form.reset();if(result.error)throw new Error(result.error.message||"Sign-in unsuccessful");await refresh();});});
+$("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);const data={email:String(f.get("email")),password:String(f.get("password"))};const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);form.reset();if(result.error)throw new Error(signUp?"Unable to create an account. Please check your details or try again.":"Unable to sign in. Check your details or try again later.");await refresh();});});
 $("signOut").addEventListener("click",()=>run(async()=>{const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
 $("submitForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=Object.fromEntries(new FormData(form));await request("/api/member",{...f,action:"submit",askingPrice:Number(f.askingPrice)});form.reset();await refresh();status("Your piece was submitted for review.");});});
@@ -54,4 +69,4 @@ async function refresh(){
  show("vaultPanel",true);status("");const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
  if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
 }
-try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl}=await config.json();auth=createAuthClient(baseUrl);await refresh();}catch(e){status(errorMessage(e));}
+try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}
