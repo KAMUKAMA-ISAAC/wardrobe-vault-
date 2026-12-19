@@ -38,6 +38,6 @@ document.addEventListener("click",event=>{
 });
 window.addEventListener("pageshow",clearNavigation);window.addEventListener("pagehide",clearNavigation);
 let collectionVisible=null;
-function updateAppTabs(){const selected=activeTab(location.pathname,collectionVisible===null?location.hash:"",collectionVisible===true,location.search);for(const tab of document.querySelectorAll("[data-app-tab]")){if(tab.dataset.appTab===selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
+function updateAppTabs(){const selected=activeTab(location.pathname,collectionVisible===null?location.hash:"",collectionVisible===true,location.search);for(const tab of document.querySelectorAll("[data-app-tab]")){if(tab.dataset.appTab===(selected==="collection"?"home":selected))tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
 updateAppTabs();window.addEventListener("hashchange",()=>{collectionVisible=null;updateAppTabs();});window.addEventListener("pageshow",()=>{collectionVisible=null;updateAppTabs();});
 const collection=document.getElementById("collection");if(collection&&typeof IntersectionObserver==="function"){const observer=new IntersectionObserver(entries=>{collectionVisible=entries[0].isIntersecting;updateAppTabs();},{rootMargin:"-22% 0px -55% 0px"});observer.observe(collection);}

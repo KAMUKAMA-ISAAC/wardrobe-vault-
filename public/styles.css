@@ -226,7 +226,7 @@ html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .
 .people-name .verification-tick{vertical-align:middle}
 html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
 
-/* Five distinct app destinations, including a persistent social profile tab. */
+/* Four mobile app destinations, including a persistent social profile tab. */
 .navlinks a[data-app-tab="profile"][aria-current="page"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 @media(min-width:701px) and (max-width:980px){
  .nav{grid-template-columns:minmax(128px,1fr) auto auto;gap:10px;padding-inline:15px}
@@ -238,7 +238,7 @@ html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
  .wordmark .brand-symbol{width:34px;height:34px}
 }
 @media(max-width:700px){
- .mobile-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-inline:7px}
+ .mobile-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-inline:9px}
  .mobile-tabs a{min-width:0;font-size:11px;padding:7px 1px;gap:5px}
  .mobile-tabs a span{white-space:nowrap;overflow-wrap:normal}
 }
