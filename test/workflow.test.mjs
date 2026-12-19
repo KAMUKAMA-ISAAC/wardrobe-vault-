@@ -1,0 +1,10 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { requireTransition,submission,availableAgreement } from "../src/domain/workflow.mjs";
+import { readBearer } from "../src/server/identity.mjs";
+import { HttpError } from "../src/server/http.mjs";
+test("approval may not bypass inspection and agreement",()=>{assert.throws(()=>requireTransition("submitted","published"),e=>e instanceof HttpError&&e.status===409);assert.doesNotThrow(()=>requireTransition("agreement","published"));});
+test("sold or reserved listing cannot be removed",()=>{for(const state of ["sold","reserved"])assert.throws(()=>requireTransition(state,"removed"));});
+test("submission cannot supply role, owner or approval status",()=>{const data=submission({title:"Formal dress",story:"A formal event",size:"M",condition:"Excellent",askingPrice:1000000,sellerId:"other",status:"published",role:"admin"});assert.equal(data.title,"Formal dress");for(const key of ["sellerId","status","role"])assert.equal(key in data,false);assert.throws(()=>submission({...data,askingPrice:-1}));});
+test("agreement requires acceptance and approval and is unavailable at expiry",()=>{const a={starts_at:"2026-12-19T00:00:00Z",expires_at:"2027-03-19T00:00:00Z",seller_accepted_at:"2026-12-19",admin_approved_at:"2026-12-19"};assert.equal(availableAgreement(a,"2027-01-01"),true);assert.equal(availableAgreement(a,a.expires_at),false);assert.equal(availableAgreement({...a,seller_accepted_at:null},"2027-01-01"),false);});
+test("bearer syntax excludes unsafe text",()=>{assert.equal(readBearer("Bearer abc.def.ghi"),"abc.def.ghi");for(const h of [undefined,"Basic abc","Bearer <script>","Bearer abc.def.ghi extra"])assert.throws(()=>readBearer(h),e=>e.status===401);});

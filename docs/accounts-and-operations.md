@@ -1,0 +1,9 @@
+# Account and operations backend
+
+The first protected API layer is provider-neutral and requires a verified, short-lived asymmetric JWT issued by the chosen identity provider. Set AUTH_ENABLED=true only after testing the actual provider's issuer, audience, signing algorithm and HTTPS JWKS URL. No client-supplied user IDs, roles or approval states are trusted. An admin is assigned in the database after verifying their actual identity; a public signup cannot grant admin. Tokens must be kept out of logs and persistent browser storage. Integrate managed auth UI next, using secure session handling and email verification. The account API currently expects a bearer access token; it does not implement signup/login itself.
+
+Apply SQL migrations in order against a dedicated development Postgres DB. Do not apply to a production DB until review. Agreement terms are supplied by the admin; the application records acceptance but does not supply legally reviewed wording. Any agreed extension needs a separately recorded acceptance and approval, not silently changing an existing agreement. Extensions, expiry jobs and offer/order/payment workflows remain unfinished.
+
+Member API supports creating an authenticated profile, submitting a piece, viewing own listings and accepting an agreement. Admin API supports listing review, seller verification, inspection, recording approved photo URLs, preparing a three-month agreement, publishing after seller acceptance, rejection and removal. The published catalogue still only exposes eligible public records. These API routes fail closed when auth is not configured.
+
+Before launch: add managed identity frontend, real DB integration tests, admin permission audit, API rate limiting, image and document storage, agreement renewals, offer and order workflows, payment provider and delivery/payout implementation. No personal data or payments should be collected until the release checks pass.

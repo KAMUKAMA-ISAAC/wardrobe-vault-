@@ -1,16 +1,17 @@
 {
   "name": "wardrobe-vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node --check public/app.js && node --check api/catalog.js && npm test"
+    "build": "node --check public/app.js && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && npm test"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "jose": "^6.1.0"
   }
 }
