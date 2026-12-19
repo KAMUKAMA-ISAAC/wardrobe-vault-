@@ -162,3 +162,33 @@ html[data-theme="dark"] .member-bar #adminLink:active{background:var(--accent);b
 @media(max-width:350px){.account-main:has(#memberPanel:not([hidden])) .account-intro h1,.admin-page .account-main:has(#memberPanel:not([hidden])) .account-intro h1{font-size:37px}.account-panel>h2,.admin-content .admin-block>h3{font-size:30px}}
 
 @media(max-width:760px){.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #sellBackLink{grid-column:1/-1;grid-row:2}.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #themeButton,.member-bar:has(#sellBackLink:not([hidden])):not(:has(#adminLink:not([hidden]))) #signOut{grid-row:3}}
+
+/* Profile workspace */
+.profile-workspace{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:20px;max-width:1080px;margin:0 auto;align-items:start}
+.profile-workspace .account-panel{margin:0;min-width:0;border-radius:15px;padding:clamp(22px,3vw,36px)}
+.profile-summary{display:flex;flex-direction:column;align-items:center;text-align:center}
+.profile-avatar{display:grid;place-items:center;width:90px;height:90px;flex:none;border-radius:50%;border:1px solid var(--wine);background:var(--surface-alt);color:var(--wine);font:400 37px/1 var(--heading-face,Georgia,serif);letter-spacing:.02em;box-shadow:inset 0 0 0 5px var(--surface);margin:0 0 16px}
+.profile-workspace .profile-summary>h2{border:0;padding:0;margin:0 0 10px;text-align:center;font-size:clamp(31px,3.5vw,43px);overflow-wrap:anywhere;max-width:100%}
+.profile-role{display:inline-flex;padding:6px 13px;border:1px solid var(--line);border-radius:999px;color:var(--wine);font-size:12px;font-weight:600}
+.profile-facts{display:grid;gap:0;text-align:left;width:100%;margin:25px 0 0;padding:0}
+.profile-facts>div{border-top:1px solid var(--line);padding:15px 0;min-width:0}
+.profile-facts>div:last-child{padding-bottom:0}
+.profile-facts dt{font-weight:600;color:var(--muted);font-size:12px;margin:0 0 5px}
+.profile-facts dd{margin:0;overflow-wrap:anywhere;font-size:15px;line-height:1.4;color:var(--ink)}
+.profile-facts .profile-verification{color:var(--muted);font-weight:600}
+.profile-facts .profile-verification[data-verified="true"]{color:#35664e}
+html[data-theme="dark"] .profile-facts .profile-verification[data-verified="true"]{color:#b1dfbe}
+.profile-editor form{gap:18px}
+.profile-editor #profileFeedback{font-size:14px;color:var(--wine);font-weight:600;margin:0}
+.profile-editor #profileFeedback:empty{display:none}
+.member-bar .profile-entry{font-weight:600;color:var(--wine);border-color:var(--wine)}
+@media(max-width:760px){
+ .profile-workspace{grid-template-columns:1fr;gap:16px}
+ .profile-workspace .account-panel{padding:22px 18px}
+ .profile-avatar{width:82px;height:82px;font-size:34px}
+ .profile-workspace .profile-summary>h2{font-size:36px}
+ .member-bar:has(#profileLink:not([hidden])) #profileLink{grid-column:1/-1;grid-row:2}
+ .member-bar:has(#profileLink:not([hidden])) #themeButton,.member-bar:has(#profileLink:not([hidden])) #signOut{grid-row:3}
+ .member-bar:has(#profileLink:not([hidden])):has(#adminLink:not([hidden])) #profileLink{grid-row:3}
+ .member-bar:has(#profileLink:not([hidden])):has(#adminLink:not([hidden])) #themeButton,.member-bar:has(#profileLink:not([hidden])):has(#adminLink:not([hidden])) #signOut{grid-row:4}
+}

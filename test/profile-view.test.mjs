@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {profileView} from "../src/client/profile-view.mjs";
+import {readFileSync} from "node:fs";
+test("profile uses the marketplace display name and trusted membership details",()=>{const p=profileView({name:"Auth name",email:"member@example.test",emailVerified:true,role:"admin"},{display_name:"Public Name",role:"member",seller_verified_at:"2026-12-19",created_at:"2026-10-01"});assert.equal(p.name,"Public Name");assert.equal(p.initials,"PN");assert.equal(p.role,"Member");assert.equal(p.emailStatus,"Verified");assert.equal(p.sellerStatus,"Verified seller");assert.equal(p.joined,"2026-10-01");});
+test("profile handles missing optional data without claiming verification",()=>{const p=profileView({},{});assert.equal(p.name,"Member");assert.equal(p.sellerVerified,false);assert.equal(p.emailVerified,false);assert.equal(p.emailStatus,"");});
+test("profile page links to authenticated account and keeps only display name editable",()=>{const html=readFileSync(new URL("../public/account.html",import.meta.url),"utf8");assert.ok(html.includes('href="/account.html?profile=1"'));const form=html.match(/<form id="editProfileForm">[\s\S]*?<\/form>/)?.[0];assert.ok(form);assert.equal((form.match(/<input /g)||[]).length,1);assert.ok(form.includes('name="displayName"'));});

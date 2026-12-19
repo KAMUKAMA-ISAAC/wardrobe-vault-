@@ -2,12 +2,15 @@ import { createAuthClient } from "@neon/auth";
 import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
 import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
 import { decorateFilePicker,mountFilePickers } from "./file-picker.mjs";
+import {profileView} from "./profile-view.mjs";
 import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 mountFilePickers();
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
+const profilePage=!adminPage&&!sellingPage&&new URLSearchParams(location.search).get("profile")==="1";
+if(profilePage){document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";}
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 let auth,signUp=new URLSearchParams(location.search).get("signup")==="1",busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
@@ -48,6 +51,7 @@ $("authForm").elements.email.addEventListener("input",updateCooldown);setInterva
 $("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);const data={email:String(f.get("email")),password:String(f.get("password"))};const waiting=remainingSeconds(storedRetry(data.email),Date.now());if(!signUp&&waiting)throw new Error(lockMessage(waiting));const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);if(result.error){form.elements.password.value="";if(!signUp){const next=nextFailure(storedRetry(data.email),Date.now());saveRetry(data.email,next);const delay=remainingSeconds(next,Date.now());if(delay)throw new Error(lockMessage(delay));}throw new Error(signUp?"Unable to create an account. Please check your details or try again.":"Unable to sign in. Check your details or try again later.");}saveRetry(data.email,null);form.reset();await refresh();});});
 $("signOut").addEventListener("click",()=>run(async()=>{await request("/api/vault",{action:"lock"}).catch(()=>{});const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
+$("editProfileForm").addEventListener("submit",e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("displayName")||"");$("profileFeedback").textContent="";run(async()=>{try{await request("/api/member",{action:"profile",displayName:name});await refresh();$("profileFeedback").textContent="Profile saved.";}catch(error){$("profileFeedback").textContent=errorMessage(error);}});});
 
 let sellerStep=0,sellerFeeBps=null,adminDrops=[];
 const submitForm=$("submitForm"),sellerSteps=[...submitForm.querySelectorAll("[data-seller-step]")];
@@ -223,16 +227,25 @@ function renderAdminExtras(r){$("vaultConfiguration").textContent=r.vaultConfigu
 }
 let renderedUser=null;
 function finishAccountLoading(){document.body.classList.remove("account-loading");show("accountLoading",false);}
-function hideWorkspace(){for(const id of ["profilePanel","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
+function hideWorkspace(){for(const id of ["profilePanel","profileDetailsPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
+function renderProfile(user,profile){
+ const view=profileView(user,profile);
+ $("profileAvatar").textContent=view.initials;$("profileDisplayName").textContent=view.name;$("profileRole").textContent=view.role;
+ $("profileEmail").textContent=view.email;$("profileEmailStatus").textContent=view.emailStatus;show("profileEmailStatus",Boolean(view.emailStatus));$("profileEmailStatus").dataset.verified=String(view.emailVerified);
+ $("profileJoined").textContent=view.joined?date(view.joined):"—";$("profileSellerStatus").textContent=view.sellerStatus;$("profileSellerStatus").dataset.verified=String(view.sellerVerified);
+ $("editProfileForm").elements.displayName.value=view.name;
+}
 async function refresh(){
  const session=await auth.getSession();
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
- const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();}show("authPanel",!user);show("memberPanel",!!user);
+ const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();$("profileFeedback").textContent="";$("editProfileForm").reset();}show("authPanel",!user);show("memberPanel",!!user);
  if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
- $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage);
+ $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage);
  let member;
  try{member=await request("/api/member");}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
+ $("memberIdentity").textContent=member.profile?.display_name||user.name||user.email||"Signed in";
+ if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);status("");return;}
  if(adminPage){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
   const openIds=new Set([...document.querySelectorAll("#adminListings details[open]")].map(n=>n.closest("[data-listing-id]")?.dataset.listingId));
@@ -245,7 +258,7 @@ async function refresh(){
   for(const row of document.querySelectorAll("#adminListings [data-listing-id]"))if(openIds.has(row.dataset.listingId))row.querySelector("details").open=true;
   switchAdminSection(activeAdminSection);applyAdminSearch();status("");return;
  }
- if(member.profile?.role==="admin"&&!sellingPage)show("adminLink",true);else clearAdminRecords();
+ show("profileLink",!sellingPage);if(member.profile?.role==="admin"&&!sellingPage)show("adminLink",true);else clearAdminRecords();
  const returnPiece=new URLSearchParams(location.search).get("purchase");if(!sellingPage&&/^[0-9a-f-]{36}$/i.test(returnPiece||"")){location.replace("/?piece="+encodeURIComponent(returnPiece));return;}
  show("profilePanel",false);show("adminDenied",false);finishAccountLoading();show("vaultPanel",true);show("myListingsPanel",!sellingPage);status("");try{const r=await fetch("/api/catalog",{cache:"no-store"});const d=await r.json();if(Number.isInteger(d.fees?.seller_bps))sellerFeeBps=d.fees.seller_bps;sellerEstimate();}catch{}if(sellingPage)return;const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
  renderMemberExtras(member);await refreshOffers();await renderConcierge();if(new URLSearchParams(location.search).has("concierge"))$("conciergePanel").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
