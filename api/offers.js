@@ -26,7 +26,7 @@ export default async function handler(req,res){
   if(process.env.MARKETPLACE_OFFERS_ENABLED!=="true")throw new HttpError(503,"Offers are not open yet");
   const input=bodyObject(req);
   const result=await transaction(async c=>{
-   const actor=await profileFor(c,subject);
+   const actor=await profileFor(c,subject,{lock:true});
    if(input.action==="make"){
     const listingId=uuid(input.listingId);const listing=await lockListing(c,listingId);
     const f=await c.query("SELECT buyer_bps,seller_bps FROM fee_settings WHERE id=true");if(!f.rowCount)throw new HttpError(503,"Fee settings unavailable");
@@ -46,6 +46,7 @@ export default async function handler(req,res){
     const offer=row.rows[0];const decision=offerDecision({offer,listing,sellerId:actor.id,decision:input.decision,now:new Date().toISOString()});
     if(decision==="accepted"){
      if(process.env.CHECKOUT_ENABLED!=="true")throw new HttpError(503,"Checkout is not open yet");
+     const buyer=await c.query("SELECT id FROM profiles WHERE id=$1 AND deactivated_at IS NULL FOR SHARE",[offer.buyer_id]);if(!buyer.rowCount)throw new HttpError(409,"The buyer account is no longer active.");
      const r=await c.query(`INSERT INTO orders(listing_id,offer_id,buyer_id,seller_id,base_amount,buyer_fee,seller_fee,reservation_expires_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,LEAST(now()+interval '24 hours',COALESCE($8::timestamptz,now()+interval '24 hours'))) RETURNING id`,[listing.id,offer.id,offer.buyer_id,actor.id,offer.base_amount,offer.buyer_fee,offer.seller_fee,listing.expires_at]);
      await c.query("UPDATE listings SET status='reserved' WHERE id=$1",[listing.id]);

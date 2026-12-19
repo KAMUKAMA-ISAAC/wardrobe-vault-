@@ -65,3 +65,6 @@
 @media(max-width:760px){.file-picker{min-height:152px;padding:18px 12px;gap:10px}.file-picker-icon{width:46px;height:46px}.file-picker-action{min-height:44px;padding:10px 18px}.seller-previews:not(:empty){grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}.admin-nav-link{padding:9px 5px}.password-toggle{padding:8px}}
 
 .notification-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.delete-action{color:var(--wine);border-color:var(--wine)}.delete-action:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.admin-listing-card>.delete-action{margin-top:12px;min-height:44px;justify-self:start}.notification-actions .delete-action{margin:0}@media(max-width:760px){.notification-actions>*{flex:1 1 120px}.admin-listing-card>.delete-action{width:100%}}
+
+.admin-record-list .delete-action{min-height:44px;margin-top:10px}.delete-action:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}.delete-action:disabled:hover{background:var(--surface);color:var(--wine)}
+@media(max-width:760px){.admin-record-list .delete-action{width:100%;margin-right:0}}

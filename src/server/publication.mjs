@@ -8,7 +8,7 @@ export function directApproval(listing="l"){
 export function publishedReview(listing="l",seller="s"){
  if(!/^[a-z][a-z0-9_]*$/.test(seller))throw new Error("Invalid SQL alias");
  const direct=directApproval(listing);
- return `(${listing}.approved_at IS NOT NULL AND ${seller}.seller_verified_at IS NOT NULL AND (${direct} OR (${listing}.inspection_at IS NOT NULL AND EXISTS(SELECT 1 FROM agreements a WHERE a.listing_id=${listing}.id AND a.seller_accepted_at IS NOT NULL AND a.admin_approved_at IS NOT NULL AND a.starts_at<=now() AND a.expires_at>now()))))`;
+ return `(${listing}.archived_at IS NULL AND ${seller}.deactivated_at IS NULL AND ${listing}.approved_at IS NOT NULL AND ${seller}.seller_verified_at IS NOT NULL AND (${direct} OR (${listing}.inspection_at IS NOT NULL AND EXISTS(SELECT 1 FROM agreements a WHERE a.listing_id=${listing}.id AND a.seller_accepted_at IS NOT NULL AND a.admin_approved_at IS NOT NULL AND a.starts_at<=now() AND a.expires_at>now()))))`;
 }
 export function checkDirectReview(listing,{approvedPhotos,uploadedPhotos,confirmPermission=false}){
  if(!["submitted","inspection","agreement"].includes(listing.status))throw new HttpError(409,"Only pending pieces can be approved");
