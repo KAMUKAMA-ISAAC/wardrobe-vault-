@@ -32,3 +32,13 @@ export async function readPhoto(key){
  if(!["image/jpeg","image/png","image/webp"].includes(result.ContentType)||!result.Body)throw new HttpError(404,"Photo not found");
  return {bytes:Buffer.from(await result.Body.transformToByteArray()),contentType:result.ContentType};
 }
+
+export async function storeCover(photo){
+ const {bytes,contentType}=decodePhoto(photo);
+ await storage().send(new PutObjectCommand({Bucket:bucket,Key:"site-cover/cover",Body:bytes,ContentType:contentType,CacheControl:"no-store"}));
+}
+export async function readCover(){
+ const result=await storage().send(new GetObjectCommand({Bucket:bucket,Key:"site-cover/cover"}));
+ if(!["image/jpeg","image/png","image/webp"].includes(result.ContentType)||!result.Body)throw new HttpError(404,"Cover not found");
+ return {bytes:Buffer.from(await result.Body.transformToByteArray()),contentType:result.ContentType};
+}

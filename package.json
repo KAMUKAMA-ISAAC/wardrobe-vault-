@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node --check public/app.js && node --check api/photo.js && node --check src/server/photos.mjs && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && node --check api/auth-config.js && node --check api/offers.js && node --check src/client/account.mjs && npm test && esbuild src/client/account.mjs --bundle --platform=browser --format=esm --minify --outfile=public/account-bundle.js"
+    "build": "node --check public/app.js && node --check api/cover.js && node --check api/photo.js && node --check src/server/photos.mjs && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && node --check api/auth-config.js && node --check api/offers.js && node --check src/client/account.mjs && npm test && esbuild src/client/account.mjs --bundle --platform=browser --format=esm --minify --outfile=public/account-bundle.js"
   },
   "engines": {
     "node": ">=20"

@@ -3,7 +3,7 @@
 A curated fashion resale marketplace, starting in Uganda. Anyone may submit an item, but only verified sellers and inspected, approved pieces may be listed.
 
 ## Development status
-Foundation only. This branch contains the business rules, tests and a proposed PostgreSQL schema. No production deployment, real payments, authentication service or database is connected yet.
+Development preview: authenticated member and admin workflows, PostgreSQL, private image uploads, catalogue, offer APIs, agreement renewals, fees, an activity inbox and read-only order tracking. Production checkout is not active. Apple and phone OTP need external provider accounts. Browser login cooldown is a UI feature only; managed authentication must enforce server-side abuse controls before launch.
 
 ## Pricing
 Amounts are integer UGX. The asking price is the base amount. The default buyer markup is 10% and seller commission 5%; both use the base price. The buyer pays the displayed total plus separately disclosed delivery. The seller receives the base minus seller fee. Accepted offers change the agreed base amount. Fee rates and amounts are snapshotted before payment; future admin changes do not affect existing offers/orders.
@@ -19,7 +19,7 @@ Seller retains possession and ownership until sale. The agreement has an explici
 - Design: restrained old-money editorial look; muted burgundy, espresso, stone and ivory; no gold, gradients or generic decorative badges. Authentic item and event photography with permission.
 
 ## Run business logic tests
-`npm test` (Node.js 20+; no dependencies). Database schema is a draft, not yet migrated.
+`npm test` (Node.js 20+; no dependencies). Schema is deployed to the development database; production requires a reviewed migration.
 
 ## Release gates
 - Establish verified authentication, role authorization, secure private agreement storage, confirmed database and transactional inventory.
@@ -27,3 +27,6 @@ Seller retains possession and ownership until sale. The agreement has an explici
 - Obtain payment test credentials, international shipping policy, dispute/refund and privacy terms before production checkout.
 - Exercise concurrency, expiry, rejected and accepted offers, fee snapshots, failures, payment callbacks, pickup/delivery, payout and resale; verify desktop and mobile.
 - Deploy preview for review before production.
+
+## Flutterwave integration status
+Provider selected: Flutterwave. `src/server/flutterwave.mjs` prepares hosted payment links and validates exact UGX order references, amounts and successful status against provider responses. No live checkout endpoints or payment capture are enabled. Before activation, connect a test merchant key via encrypted Vercel environment settings, agree delivery fees, implement authenticated webhook handling and reconciliation, test refunds and payouts, and verify payment state and inventory concurrently. Never put merchant keys in the browser or repository.

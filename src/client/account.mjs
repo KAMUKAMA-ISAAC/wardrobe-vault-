@@ -1,4 +1,5 @@
 import { createAuthClient } from "@neon/auth";
+import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 let auth,signUp=false,busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
@@ -11,8 +12,8 @@ async function request(path,data){
  if(!response.ok){const error=new Error(body.error||"Request failed");error.status=response.status;throw error;}
  return body;
 }
-async function run(action){if(busy)return;busy=true;for(const b of document.querySelectorAll("button"))b.disabled=true;try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of document.querySelectorAll("button"))b.disabled=false;}}
-function authMode(){show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+async function run(action){if(busy)return;busy=true;for(const b of document.querySelectorAll("button"))b.disabled=true;try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of document.querySelectorAll("button"))b.disabled=false;updateCooldown();}}
+function authMode(){$("cooldownStatus").textContent="";$("authSubmit").disabled=busy;show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
 function recoveryMode(on){
  show("authForm",!on);show("switchAuth",!on);show("socialOptions",!on&&(googleAvailable||appleAvailable));show("recoveryPanel",on);
  if(on){$("authTitle").textContent="Reset your password";show("recoveryEmailForm",true);show("recoveryCodeForm",false);$("recoveryEmailForm").elements.email.value=$("authForm").elements.email.value;recoveryEmail="";$("recoveryCodeForm").reset();}
@@ -29,10 +30,18 @@ function social(provider){return run(async()=>{const r=await auth.signIn.social(
 $("googleSignIn").addEventListener("click",()=>{if(googleAvailable)social("google");});
 $("appleSignIn").addEventListener("click",()=>{if(appleAvailable)social("apple");});
 $("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
-$("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);const data={email:String(f.get("email")),password:String(f.get("password"))};const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);form.reset();if(result.error)throw new Error(signUp?"Unable to create an account. Please check your details or try again.":"Unable to sign in. Check your details or try again later.");await refresh();});});
+function lockKey(email){return "wv:retry:"+email.trim().toLowerCase();}
+const temporaryRetries=new Map();
+function storedRetry(email){const key=lockKey(email);try{return JSON.parse(localStorage.getItem(key)||"null");}catch{return temporaryRetries.get(key)||null;}}
+function saveRetry(email,record){const key=lockKey(email);temporaryRetries.set(key,record);try{if(record)localStorage.setItem(key,JSON.stringify(record));else localStorage.removeItem(key);}catch{}}
+function lockMessage(seconds){return "Too many unsuccessful attempts. Try again in "+(seconds>=60?Math.ceil(seconds/60)+" minute(s)":seconds+" seconds")+".";}
+function updateCooldown(){if(signUp||$("authForm").hidden||$("authPanel").hidden)return;const seconds=remainingSeconds(storedRetry($("authForm").elements.email.value),Date.now());if(seconds>0){$("authSubmit").disabled=true;$("cooldownStatus").textContent=lockMessage(seconds);}else{$("authSubmit").disabled=busy;$("cooldownStatus").textContent="";}}
+$("authForm").elements.email.addEventListener("input",updateCooldown);setInterval(updateCooldown,1000);
+$("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);const data={email:String(f.get("email")),password:String(f.get("password"))};const waiting=remainingSeconds(storedRetry(data.email),Date.now());if(!signUp&&waiting)throw new Error(lockMessage(waiting));const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);if(result.error){form.elements.password.value="";if(!signUp){const next=nextFailure(storedRetry(data.email),Date.now());saveRetry(data.email,next);const delay=remainingSeconds(next,Date.now());if(delay)throw new Error(lockMessage(delay));}throw new Error(signUp?"Unable to create an account. Please check your details or try again.":"Unable to sign in. Check your details or try again later.");}saveRetry(data.email,null);form.reset();await refresh();});});
 $("signOut").addEventListener("click",()=>run(async()=>{const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
-$("submitForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=Object.fromEntries(new FormData(form));await request("/api/member",{...f,action:"submit",askingPrice:Number(f.askingPrice)});form.reset();await refresh();status("Your piece was submitted for review.");});});
+async function encodeFile(file){if(!file||!file.size)return null;if(file.size>3000000||!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Choose a JPEG, PNG or WebP photo under 3 MB.");const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});return String(data).split(",")[1];}
+$("submitForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=Object.fromEntries(new FormData(form));const photo=await encodeFile(f.photo);delete f.photo;if(photo&&!f.altText.trim())throw new Error("Enter a photo description.");await request("/api/member",{...f,photo,action:"submit",askingPrice:Number(f.askingPrice)});form.reset();await refresh();status("Your piece was submitted for review.");});});
 let selectedOfferPiece=null;
 const money=n=>"UGX "+new Intl.NumberFormat("en-UG").format(Number(n));
 const date=n=>n?new Date(n).toLocaleDateString("en-UG",{dateStyle:"medium"}):"";
@@ -85,6 +94,7 @@ function listingCard(row){const card=el("article",undefined,"listing");card.appe
  return card;
 }
 const mutateAdmin=async(data)=>{await request("/api/admin",data);await refresh();status("Review updated.");};
+async function loadPrivatePhoto(key,img){const t=await auth.token();if(!t.data?.token)throw new Error("Sign in again");const r=await fetch("/api/photo?review=1&id="+encodeURIComponent(key.slice(9)),{headers:{Authorization:"Bearer "+t.data.token},cache:"no-store"});if(!r.ok)throw new Error("Photo unavailable");const url=URL.createObjectURL(await r.blob());img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);img.src=url;img.hidden=false;}
 function adminCard(row){
  const card=el("article",undefined,"listing");card.append(el("h3",row.title),el("p",row.display_name+" · "+row.status+" · "+money(row.asking_price)),el("p",row.expires_at?"Expires "+date(row.expires_at):"No agreement","subtle"));
  const actions=el("div",undefined,"actions");card.append(actions);
@@ -116,22 +126,30 @@ function adminCard(row){
     status("Uploading photo…");await request("/api/admin",{action:"add_photo",listingId:row.id,photo:encoded,altText:alt.value,consentConfirmed:true});await refresh();status("Photo uploaded and saved.");
   }));card.append(b);
  }
+ if(row.photos?.length){const gallery=el("div",undefined,"review-gallery");for(const photo of row.photos){const item=el("div",undefined,"review-photo");const img=el("img",undefined,"upload-preview");img.alt=photo.alt;img.hidden=true;item.append(el("p",photo.alt),el("p",photo.approved?"Approved":"Pending permission","subtle"),img,actionButton("View photo",()=>loadPrivatePhoto(photo.key,img)));if(!photo.approved&&["inspection","agreement"].includes(row.status)){const permission=el("input");permission.type="checkbox";const label=el("label","Permission confirmed");label.prepend(permission);item.append(label,actionButton("Approve photo",()=>{if(!permission.checked)throw new Error("Confirm permission before approving.");return mutateAdmin({action:"approve_photo",listingId:row.id,imageId:photo.id,consentConfirmed:true});}));}gallery.append(item);}card.append(gallery);}
+ if(row.status==="expired"){const terms=el("textarea");terms.placeholder="Renewal agreement terms";terms.setAttribute("aria-label","Renewal terms");const box=el("div",undefined,"admin-form");box.append(terms,actionButton("Prepare renewal",()=>mutateAdmin({action:"renew_agreement",listingId:row.id,terms:terms.value})));card.append(box);}
  if(row.status==="agreement"&&row.seller_accepted_at)action("Publish listing",{action:"publish",agreementId:row.agreement_id});
  if(["submitted","inspection","agreement"].includes(row.status))action("Reject listing",{action:"reject"});
  if(["published","expired"].includes(row.status))action("Remove listing",{action:"remove"});
  return card;
 }
+const notificationNames={"offer.received":"New offer received","offer.accepted":"Your offer was accepted","offer.rejected":"Your offer was declined","inspection.started":"Inspection started","agreement.prepared":"Your listing agreement is ready","listing.published":"Your piece was published","listing.rejected":"Your piece was declined","listing.removed":"Your listing was removed"};
+$("readNotifications").addEventListener("click",()=>run(async()=>{await request("/api/member",{action:"read_notifications"});await refresh();status("Notifications marked as read.");}));
+$("coverForm").addEventListener("submit",e=>{e.preventDefault();const file=e.currentTarget.elements.photo.files?.[0];run(async()=>{const photo=await encodeFile(file);if(!photo)throw new Error("Select a cover image.");await request("/api/admin",{action:"set_cover",photo});$("coverPreview").src="/api/cover?v="+Date.now();document.querySelector(".account-editorial img").src="/api/cover?v="+Date.now();status("Cover photo updated.");});});
+$("feesForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{await mutateAdmin({action:"set_fees",buyerBps:Math.round(Number(f.get("buyer"))*100),sellerBps:Math.round(Number(f.get("seller"))*100)});});});
+function orderCard(o,admin=false){const card=el("article",undefined,"listing");card.append(el("h3",o.title),el("p",o.status.replaceAll("_"," "),"subtle"),el("p",admin?o.buyer+" · "+o.seller:o.direction==="purchase"?"Purchase":"Sale"),el("p",o.direction==="sale"?"Seller payout: "+money(o.seller_payout):"Total: "+money(o.buyer_total)),el("p",date(o.created_at),"subtle"));return card;}
+function renderMemberExtras(member){show("notificationsPanel",true);show("ordersPanel",true);const notices=member.notifications||[],orders=member.orders||[];$("notificationList").replaceChildren(...(notices.length?notices.map(n=>{const item=el("article",undefined,"listing");item.append(el("p",notificationNames[n.kind]||n.kind.replaceAll("."," ")+(n.read_at?"":" · New")),el("p",date(n.created_at)+(n.read_at?" · Read":" · Unread"),"subtle"));return item;}):[el("p","No notifications yet.","subtle")]));$("orderList").replaceChildren(...(orders.length?orders.map(o=>orderCard(o)):[el("p","No purchases or sales yet.","subtle")]));}
 async function refresh(){
  const session=await auth.getSession();
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
- show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);show("offersPanel",false);
+ show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);show("offersPanel",false);show("ordersPanel",false);show("notificationsPanel",false);
  if(!user){status("Sign in to manage your Wardrobe Vault.");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";
  let member;
  try{member=await request("/api/member");}catch(e){if(e.status!==409)throw e;show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("Set up your public profile.");return;}
  show("vaultPanel",true);status("");const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
- await refreshOffers();
- if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
+ renderMemberExtras(member);await refreshOffers();
+ if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);if(r.fees){$("feesForm").elements.buyer.value=r.fees.buyer_bps/100;$("feesForm").elements.seller.value=r.fees.seller_bps/100;}$("adminOrders").replaceChildren(...(r.orders.length?r.orders.map(o=>orderCard(o,true)):[el("p","No orders yet.","subtle")]));$("adminAudit").replaceChildren(...(r.audit.length?r.audit.map(a=>el("p",a.action+" · "+(a.display_name||"System")+" · "+date(a.created_at),"subtle")):[el("p","No activity yet.","subtle")]));$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
 }
 try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}
