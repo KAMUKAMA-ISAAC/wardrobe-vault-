@@ -1,4 +1,4 @@
-import {isPageNavigation,activeTab} from "./navigation.mjs";
+import {isPageNavigation,activeTab} from "./navigation.mjs?v=profile-nav1";
 import {installedModes,isInstalledDisplay,installVisible,manualInstallSteps} from "./install-state.mjs";
 const themeButton=document.getElementById("themeButton"),installButton=document.getElementById("installButton");
 let theme="light";try{theme=localStorage.getItem("wv:theme")||"light";}catch{}
@@ -38,6 +38,6 @@ document.addEventListener("click",event=>{
 });
 window.addEventListener("pageshow",clearNavigation);window.addEventListener("pagehide",clearNavigation);
 let collectionVisible=null;
-function updateAppTabs(){const selected=activeTab(location.pathname,collectionVisible===null?location.hash:"",collectionVisible===true);for(const tab of document.querySelectorAll("[data-app-tab]")){if(tab.dataset.appTab===selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
+function updateAppTabs(){const selected=activeTab(location.pathname,collectionVisible===null?location.hash:"",collectionVisible===true,location.search);for(const tab of document.querySelectorAll("[data-app-tab]")){if(tab.dataset.appTab===selected)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");}}
 updateAppTabs();window.addEventListener("hashchange",()=>{collectionVisible=null;updateAppTabs();});window.addEventListener("pageshow",()=>{collectionVisible=null;updateAppTabs();});
 const collection=document.getElementById("collection");if(collection&&typeof IntersectionObserver==="function"){const observer=new IntersectionObserver(entries=>{collectionVisible=entries[0].isIntersecting;updateAppTabs();},{rootMargin:"-22% 0px -55% 0px"});observer.observe(collection);}

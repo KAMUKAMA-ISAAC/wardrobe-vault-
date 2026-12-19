@@ -225,3 +225,21 @@ html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .
 #profileDisplayName .verification-tick,#personName .verification-tick,.section-heading h2 .verification-tick{--seal-size:18px;margin-inline-start:5px}
 .people-name .verification-tick{vertical-align:middle}
 html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
+
+/* Five distinct app destinations, including a persistent social profile tab. */
+.navlinks a[data-app-tab="profile"][aria-current="page"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+@media(min-width:701px) and (max-width:980px){
+ .nav{grid-template-columns:minmax(128px,1fr) auto auto;gap:10px;padding-inline:15px}
+ .navlinks{gap:6px}
+ .navlinks a{font-size:12px;padding:10px 10px;white-space:nowrap}
+ .header-actions{gap:6px}
+ .header-actions .account,.install-app-button{font-size:12px;padding:10px 9px;min-width:0}
+ .wordmark .brand-primary{font-size:25px}
+ .wordmark .brand-symbol{width:34px;height:34px}
+}
+@media(max-width:700px){
+ .mobile-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-inline:7px}
+ .mobile-tabs a{min-width:0;font-size:11px;padding:7px 1px;gap:5px}
+ .mobile-tabs a span{white-space:nowrap;overflow-wrap:normal}
+}
+@media(max-width:360px){.mobile-tabs{gap:3px;padding-inline:4px}.mobile-tabs a{font-size:10px;padding-inline:1px}}

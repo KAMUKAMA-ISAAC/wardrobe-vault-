@@ -236,3 +236,20 @@ html[data-theme="dark"] .profile-facts .profile-verification[data-verified="true
  .social-counts strong{font-size:28px}
 }
 @media(max-width:350px){.people-card{grid-template-columns:38px minmax(0,1fr);gap:8px}.people-avatar{width:38px;height:38px}.people-card>.follow-control{grid-column:1/-1;width:100%}}
+
+/* Profile hub: quick statistics and direct access to account activity. */
+.profile-summary .profile-counts{grid-template-columns:repeat(3,minmax(0,1fr));max-width:100%;gap:8px;margin:20px 0 13px}
+.profile-summary .profile-counts a{min-height:73px;padding:10px 5px}
+.profile-summary .profile-counts strong{font-size:30px}
+.profile-summary .profile-counts span{font-size:12px}
+.profile-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin:0 0 6px}
+.profile-shortcuts .text-action{min-width:0;min-height:48px;padding:11px 7px;overflow-wrap:normal;white-space:normal;font-size:13px}
+.profile-unread{display:inline-flex;align-items:center;justify-content:center;min-width:19px;min-height:19px;margin-inline-start:5px;padding:1px 4px;border-radius:20px;background:var(--accent);color:var(--on-accent);font-size:10px;line-height:1}
+#myListingsPanel,#notificationsPanel,#ordersPanel,#offersPanel,#conciergePanel{scroll-margin-top:18px}
+@media(max-width:760px){
+ .profile-summary .profile-counts{gap:6px}
+ .profile-summary .profile-counts a{min-height:68px}
+ .profile-summary .profile-counts strong{font-size:28px}
+ .profile-summary .profile-counts span{font-size:11px}
+ .profile-shortcuts .text-action{min-height:48px;font-size:12px;padding-inline:5px}
+}
