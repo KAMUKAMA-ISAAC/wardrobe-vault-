@@ -27,7 +27,7 @@ export default async function handler(req,res){
  try{
    pool??=new pg.Pool({connectionString:process.env.DATABASE_URL,max:3,connectionTimeoutMillis:5000,statement_timeout:5000});
    const result=await pool.query(SQL);
-   return res.status(200).json({items:result.rows.map(publicListing)});
+   return res.status(200).json({offersEnabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",items:result.rows.map(row=>({...publicListing(row),askingPrice:Number(row.asking_price),buyerFeeBps:Number(row.buyer_bps)}))});
  }catch(error){
    console.error("Catalogue unavailable",error?.code||"database_error");
    return res.status(503).json({error:"Catalogue unavailable"});
