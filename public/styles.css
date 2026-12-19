@@ -23,14 +23,15 @@ footer{max-width:1440px;margin:auto;display:flex;gap:24px;justify-content:space-
 
 .hero-image img{width:100%;height:auto;aspect-ratio:1456/1084;object-fit:cover;object-position:center;display:block;background:#17130f}@media(max-width:700px){.hero-image img{height:auto;aspect-ratio:1456/1084}}
 
-/* House identity — a high-contrast serif wordmark and custom, engraved-style initials. */
-.wordmark{display:inline-flex;align-items:center;gap:12px;text-decoration:none;line-height:1;white-space:nowrap;color:var(--wine);letter-spacing:0;font-weight:400;min-width:0}
-.wordmark .brand-symbol{display:block;width:51px;height:auto;flex:none}
-.wordmark .brand-type{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-left:1px solid var(--line);padding-left:12px;letter-spacing:0}
-.wordmark .brand-primary{font-family:"Libre Caslon Display",Georgia,serif;color:var(--ink);font-size:23px;font-weight:400;letter-spacing:.055em;line-height:1}
-.wordmark .brand-secondary{font-family:"DM Sans",Arial,sans-serif;color:var(--wine);font-size:9px;font-weight:500;letter-spacing:.54em;padding-left:.54em;line-height:1.2}
-.monogram{width:83px;height:auto;display:block;margin:0 0 20px;object-fit:contain}
-.footer-name .brand-symbol{width:40px}.footer-name .brand-primary{font-size:19px}.footer-name .brand-secondary{font-size:8px}
-@media(max-width:850px){.wordmark{gap:8px}.wordmark .brand-symbol{width:43px}.wordmark .brand-type{padding-left:8px}.wordmark .brand-primary{font-size:20px}.wordmark .brand-secondary{font-size:8px}}
-@media(max-width:700px){.wordmark .brand-symbol{width:40px}.wordmark .brand-primary{font-size:19px}.monogram{width:66px;margin-bottom:17px}.footer-name .brand-symbol{width:34px}.footer-name .brand-primary{font-size:17px}}
-@media(max-width:350px){.wordmark{gap:6px}.wordmark .brand-symbol{width:35px}.wordmark .brand-type{padding-left:7px}.wordmark .brand-primary{font-size:17px}}
+
+/* Atelier identity: an original arched fashion emblem, with an editorial wordmark. */
+.wordmark{display:inline-flex;align-items:center;gap:11px;text-decoration:none;line-height:1;white-space:nowrap;color:var(--wine);letter-spacing:0;font-weight:400;min-width:0}
+.wordmark .brand-symbol{display:block;width:48px;height:48px;flex:none}
+.wordmark .brand-type{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;letter-spacing:0}
+.wordmark .brand-primary{font-family:"Libre Caslon Display",Georgia,serif;color:var(--ink);font-size:34px;font-weight:400;letter-spacing:-.045em;line-height:.88}
+.wordmark .brand-secondary{font-family:"DM Sans",Arial,sans-serif;color:var(--wine);font-size:9px;font-weight:500;letter-spacing:.54em;padding-left:.54em;line-height:1.4}
+.monogram{width:62px;height:62px;display:block;margin:0 0 20px;object-fit:contain}
+.footer-name .brand-symbol{width:39px;height:39px}.footer-name .brand-primary{font-size:28px}.footer-name .brand-secondary{font-size:8px}
+@media(max-width:850px){.wordmark{gap:7px}.wordmark .brand-symbol{width:42px;height:42px}.wordmark .brand-primary{font-size:29px}.wordmark .brand-secondary{font-size:8px}}
+@media(max-width:700px){.wordmark .brand-symbol{width:37px;height:37px}.wordmark .brand-primary{font-size:27px}.monogram{width:51px;height:51px;margin-bottom:17px}.footer-name .brand-symbol{width:34px;height:34px}.footer-name .brand-primary{font-size:25px}}
+@media(max-width:350px){.wordmark{gap:5px}.wordmark .brand-symbol{width:32px;height:32px}.wordmark .brand-primary{font-size:24px}}
