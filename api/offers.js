@@ -21,7 +21,7 @@ export default async function handler(req,res){
      CASE WHEN l.seller_id=$1 THEN 'received' ELSE 'sent' END AS direction
      FROM offers o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id
      WHERE l.seller_id=$1 OR o.buyer_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[actor.id]);
-   return res.status(200).json({offers:result.rows,enabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true"});
+   return res.status(200).json({offers:result.rows,enabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",checkoutEnabled:process.env.CHECKOUT_ENABLED==="true"});
   }
   if(process.env.MARKETPLACE_OFFERS_ENABLED!=="true")throw new HttpError(503,"Offers are not open yet");
   const input=bodyObject(req);
