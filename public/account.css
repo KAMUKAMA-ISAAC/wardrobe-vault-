@@ -42,3 +42,24 @@
 /* Compact, caption-free shortcuts and status spacing. */
 .admin-shortcut{min-height:64px;padding:15px 20px}.admin-overview-actions{margin-top:20px}.photo-upload p:empty,#sellerPhotoStatus:empty,#sellerEstimate:empty,#offerEstimate:empty,#cooldownStatus:empty{display:none}
 @media(max-width:760px){.admin-shortcut{min-height:54px;padding:12px 15px}}
+
+/* Photo selection retains native file access in a full-width, designed control. */
+.file-picker{position:relative;isolation:isolate;display:grid;place-items:center;align-content:center;gap:12px;width:100%;min-width:0;min-height:172px;padding:24px 18px;border:1px dashed var(--control-border);border-radius:14px;background:var(--paper);color:var(--wine);box-shadow:inset 0 0 0 4px var(--surface);cursor:pointer;text-align:center;transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
+.file-picker:hover,.file-picker:focus-within{background:var(--surface-alt);border-color:var(--wine)}
+.file-picker:focus-within{outline:2px solid var(--wine);outline-offset:4px}
+.file-picker.has-selection{border-style:solid;border-color:var(--wine)}
+.file-picker-icon{width:52px;height:52px;border:1px solid var(--control-border);border-radius:50%;background:var(--surface);display:grid;place-items:center;box-shadow:var(--control-shadow)}
+.file-picker-icon .ui-icon{width:25px;height:25px}
+.file-picker-action{display:inline-flex;min-height:44px;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);border-radius:var(--control-radius);font:600 13px/1.3 "DM Sans",Arial,sans-serif;padding:11px 22px;box-shadow:var(--control-shadow)}
+.file-picker:hover .file-picker-action{background:var(--control-active);border-color:var(--control-active)}
+.file-picker-selection{max-width:100%;font-size:12px;font-weight:500;overflow-wrap:anywhere;color:var(--ink)}
+.file-picker-selection:empty{display:none}
+.account-panel .file-picker input[type=file]{position:absolute;inset:0;z-index:2;opacity:0;width:100%;height:100%;min-height:0;max-width:none;margin:0;padding:0;border:0;cursor:pointer}
+.seller-previews:not(:empty){display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.seller-previews img{width:100%;height:auto;aspect-ratio:4/5;border-radius:var(--control-radius);padding:4px;background:var(--surface);box-shadow:var(--control-shadow)}
+.text-action,.provider-button,.password-toggle,.admin-nav-link,.admin-shortcut{border:1px solid var(--control-border);border-radius:var(--control-radius);min-height:46px;box-shadow:var(--control-shadow);background:var(--surface);text-decoration:none}
+.text-action:hover,.provider-button:hover,.password-toggle:hover,.admin-nav-link:hover,.admin-shortcut:hover{border-color:var(--wine);background:var(--surface-alt);color:var(--wine)}
+.admin-nav-link[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.admin-reject{border-color:var(--wine);color:var(--wine)}
+.text-action:disabled,.provider-button:disabled,.password-toggle:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+@media(max-width:760px){.file-picker{min-height:152px;padding:18px 12px;gap:10px}.file-picker-icon{width:46px;height:46px}.file-picker-action{min-height:44px;padding:10px 18px}.seller-previews:not(:empty){grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}.admin-nav-link{padding:9px 5px}.password-toggle{padding:8px}}

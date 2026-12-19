@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {selectionLabel} from "../src/client/file-picker.mjs";import {readFileSync} from "node:fs";
+test("file picker selection shows single file name or selected count",()=>{assert.equal(selectionLabel([]),"");assert.equal(selectionLabel([{name:"coat.HEIC"}]),"coat.HEIC");assert.equal(selectionLabel([{name:"a.png"},{name:"b.webp"}]),"2 photos selected");});
+test("seller and cover choose native files with original validation",()=>{const html=readFileSync(new URL("../public/account.html",import.meta.url),"utf8");assert.match(html,/name="photo" type="file" multiple accept=/);assert.match(html,/name="photo" type="file" accept="[^"]+" required/);assert.match(html,/image\/heic/);});

@@ -100,3 +100,27 @@ dialog[open]::backdrop{animation:wv-page-in var(--motion-page) var(--motion-ease
 .hero-copy .button{margin-top:clamp(24px,3vw,42px)}
 .sell{display:block}.sell-main{display:flex;align-items:center;justify-content:space-between;gap:clamp(24px,5vw,72px)}.sell-main h2{margin:0}.sell-main .button{margin:0;flex-shrink:0;width:auto;min-width:210px}
 @media(max-width:760px){.hero-copy .button{margin-top:20px}.sell-main{align-items:stretch;flex-direction:column;gap:24px}.sell-main .button{width:100%;min-width:0}.concierge-section .button{margin-top:18px}}
+
+/* Atelier controls — consistent, tactile surfaces and restrained detailing. */
+:root{--control-radius:11px;--control-border:#bcae9e;--control-shadow:0 2px 6px #342a2710;--control-active:#44212e}
+html[data-theme="dark"]{--control-border:#74645a;--control-shadow:0 2px 6px #0004;--control-active:#69394a}
+.ui-icon{width:19px;height:19px;flex:0 0 19px;display:block}
+.button,.account,.navlinks a,.secondary-action,.shop-tools button,.save-piece,.piece-cta,footer>a[href="/sell"],.close{border-radius:var(--control-radius);font-weight:600;letter-spacing:.01em;min-height:46px;box-shadow:var(--control-shadow);text-decoration:none}
+.button,.account{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);padding:13px 23px}
+.button:hover,.account:hover{background:var(--control-active);border-color:var(--control-active);text-decoration:none}
+.button.light{background:#fffaf2;border-color:#fffaf2;color:#582d3b}.button.light:hover{background:#eee3d4;color:#40212c;border-color:#eee3d4}
+.navlinks a,.secondary-action,.shop-tools button,footer>a[href="/sell"]{background:var(--surface);border:1px solid var(--control-border);color:var(--ink);padding:11px 15px;gap:8px}
+.navlinks a:hover,.secondary-action:hover,.shop-tools button:hover,footer>a[href="/sell"]:hover{background:var(--surface-alt);border-color:var(--wine);color:var(--wine);text-decoration:none}
+.shop-tools button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.piece .piece-view{box-shadow:none;border-radius:6px}
+.piece .piece-cta{display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);box-shadow:var(--control-shadow);font-size:13px;min-height:46px;margin-top:14px}
+.piece button:hover .piece-cta,.piece button:focus-visible .piece-cta{background:var(--control-active);border-color:var(--control-active);color:var(--on-accent)}
+.piece .save-piece{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;padding:11px 12px;background:var(--surface);border:1px solid var(--control-border);border-radius:var(--control-radius);color:var(--wine);font-size:13px;font-weight:600;box-shadow:var(--control-shadow);text-align:center;margin-top:8px}
+.piece .save-piece:hover{background:var(--surface-alt);border-color:var(--wine);color:var(--wine)}
+.piece .save-piece[aria-pressed="true"]{background:var(--surface-alt);color:var(--wine);border-color:var(--wine)}
+.piece .save-piece[aria-pressed="true"] .ui-icon{fill:currentColor}
+.mobile-tabs a{border-radius:var(--control-radius);border-color:transparent}.mobile-tabs a[aria-current="page"]{box-shadow:var(--control-shadow)}
+.button:disabled,.secondary-action:disabled,.shop-tools button:disabled,.save-piece:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+@media(max-width:760px){.navlinks a,.account{padding:10px 13px}.shop-tools button{min-height:46px;padding:10px 8px}.piece .piece-cta,.piece .save-piece{font-size:12px;min-height:46px;padding:10px 6px}.piece .save-piece{gap:6px}.piece .save-piece .ui-icon{width:17px;height:17px;flex-basis:17px}}
+
+html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .piece button:focus-visible .piece-cta{background:var(--control-active);color:var(--on-accent)}

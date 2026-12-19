@@ -1,9 +1,11 @@
 import { createAuthClient } from "@neon/auth";
 import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
 import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
+import { decorateFilePicker,mountFilePickers } from "./file-picker.mjs";
 import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+mountFilePickers();
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
@@ -110,7 +112,7 @@ function listingCard(row){const card=el("article",undefined,"listing");card.appe
  if(row.agreement_id&&!row.direct_approval){card.append(el("p","Exclusive period: "+date(row.starts_at)+" – "+date(row.expires_at)));if(row.terms_text)card.append(el("div",row.terms_text,"terms"));if(!row.seller_accepted_at&&Date.parse(row.expires_at)>Date.now())card.append(actionButton("Accept displayed agreement",async()=>{await request("/api/member",{action:"accept_agreement",agreementId:row.agreement_id});await refresh();status("Agreement acceptance recorded.");}));else if(row.seller_accepted_at)card.append(el("p","Accepted "+date(row.seller_accepted_at),"subtle"));}
  if(row.inspection_status)card.append(el("p","Inspection: "+row.inspection_status+(row.scheduled_at?" · "+new Date(row.scheduled_at).toLocaleString("en-UG"):""),"subtle"));
  if(["submitted","inspection"].includes(row.status)&&(!row.inspection_status||["requested","cancelled"].includes(row.inspection_status))){const when=el("input");when.type="datetime-local";when.setAttribute("aria-label","Preferred inspection time");const box=el("div",undefined,"admin-form");box.append(when,actionButton("Request inspection",async()=>{if(!when.value)throw new Error("Choose a preferred time.");await request("/api/member",{action:"request_inspection",listingId:row.id,preferredAt:new Date(when.value).toISOString()});await refresh();status("Inspection requested.");}));card.append(box);}
- if(row.status==="submitted"&&Number(row.photo_count)<10){const file=el("input");file.type="file";file.accept=photoAccept;file.setAttribute("aria-label","Additional item photo");const alt=el("input");alt.placeholder="Photo description";const permission=el("input");permission.type="checkbox";const consent=el("label","I authorize publication of this photo if approved.");consent.prepend(permission);const box=el("div",undefined,"admin-form");box.append(file,alt,consent,actionButton("Add photo",async()=>{if(!permission.checked)throw new Error("Confirm photo publication permission.");const photo=await encodeFile(file.files?.[0]);if(!photo)throw new Error("Choose a photo.");await request("/api/member",{action:"add_submission_photo",listingId:row.id,photo,altText:alt.value,publicationConsent:true});await refresh();status("Photo added.");}));card.append(box);}
+ if(row.status==="submitted"&&Number(row.photo_count)<10){const file=el("input");file.type="file";file.accept=photoAccept;file.setAttribute("aria-label","Additional item photo");const alt=el("input");alt.placeholder="Photo description";const permission=el("input");permission.type="checkbox";const consent=el("label","I authorize publication of this photo if approved.");consent.prepend(permission);const box=el("div",undefined,"admin-form");const fileLabel=el("label","Additional item photo");fileLabel.append(decorateFilePicker(file,"Choose photo"));box.append(fileLabel,alt,consent,actionButton("Add photo",async()=>{if(!permission.checked)throw new Error("Confirm photo publication permission.");const photo=await encodeFile(file.files?.[0]);if(!photo)throw new Error("Choose a photo.");await request("/api/member",{action:"add_submission_photo",listingId:row.id,photo,altText:alt.value,publicationConsent:true});await refresh();status("Photo added.");}));card.append(box);}
  return card;
 }
 const mutateAdmin=async(data)=>{const result=await request("/api/admin",data);await refresh();status(data.action==="verify_seller"?"Seller verified successfully.":result.status==="published"?"Piece approved and published.":result.status==="rejected"?"Piece rejected. It will not appear in the collection.":"Review updated.");};
@@ -164,7 +166,7 @@ function adminCard(row){
   });
   const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");alt.maxLength=200;
   const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);
-  const title=el("label","Approved photo (up to 30 MB)");title.append(file);
+  const title=el("label","Approved photo (up to 30 MB)");title.append(decorateFilePicker(file,"Choose photo"));
   const b=el("div",undefined,"admin-form photo-upload");b.append(title,note,preview,alt,label,actionButton("Upload approved photo",async()=>{
     if(!encoded)throw new Error("Choose a valid photo before uploading.");if(!alt.value.trim())throw new Error("Enter a photo description.");if(!consent.checked)throw new Error("Confirm permission first.");
     status("Uploading photo…");await request("/api/admin",{action:"add_photo",listingId:row.id,photo:encoded,altText:alt.value,consentConfirmed:true});await refresh();status("Photo uploaded and saved.");

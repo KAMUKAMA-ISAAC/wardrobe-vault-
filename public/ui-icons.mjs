@@ -1,0 +1,4 @@
+// Compact, accessible icons shared across marketplace controls.
+const ns="http://www.w3.org/2000/svg";
+const paths={heart:"M20.8 8.5c0 4.2-5.4 8-8.8 11.1C8.6 16.5 3.2 12.7 3.2 8.5a5 5 0 0 1 8.8-3.1 5 5 0 0 1 8.8 3.1Z",image:"M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm-1 12 5-5 4 4 3-3 6 6M15 8h.01",check:"m5 12 4 4L19 6",plus:"M12 5v14M5 12h14"};
+export function uiIcon(name){const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.6");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.classList.add("ui-icon");const path=document.createElementNS(ns,"path");path.setAttribute("d",paths[name]||paths.plus);svg.append(path);return svg;}
