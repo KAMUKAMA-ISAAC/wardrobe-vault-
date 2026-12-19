@@ -28,7 +28,7 @@ async function sendRecovery(email){const r=await auth.forgetPassword.emailOtp({e
 $("recoveryEmailForm").addEventListener("submit",e=>{e.preventDefault();const email=e.currentTarget.elements.email.value.trim();run(()=>sendRecovery(email));});
 $("resendCode").addEventListener("click",()=>{if(recoveryEmail)run(()=>sendRecovery(recoveryEmail));});
 $("recoveryCodeForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);if(f.get("password")!==f.get("confirm"))throw new Error("The passwords do not match.");if(!recoveryEmail)throw new Error("Request a new code first.");const r=await auth.emailOtp.resetPassword({email:recoveryEmail,otp:String(f.get("otp")),password:String(f.get("password"))});if(r.error)throw new Error("The code may be invalid or expired. Try again or request a new code.");form.reset();recoveryMode(false);status("Password updated. Please sign in with your new password.");});});
-function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+(sellingPage?"/sell":"/account.html")});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
+function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+(sellingPage?"/sell":"/account.html"+location.search)});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
 $("googleSignIn").addEventListener("click",()=>{if(googleAvailable)social("google");});
 $("appleSignIn").addEventListener("click",()=>{if(appleAvailable)social("apple");});
 $("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
