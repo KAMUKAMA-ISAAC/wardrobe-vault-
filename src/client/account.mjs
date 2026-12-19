@@ -168,7 +168,7 @@ function adminCard(row){
   });
   const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");alt.maxLength=200;
   const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);
-  const title=el("label","Approved photo (up to 30 MB)");title.append(decorateFilePicker(file,"Choose photo"));
+  const title=el("label","Approved photo");title.append(decorateFilePicker(file,"Choose photo"));
   const b=el("div",undefined,"admin-form photo-upload");b.append(title,note,preview,alt,label,actionButton("Upload approved photo",async()=>{
     if(!encoded)throw new Error("Choose a valid photo before uploading.");if(!alt.value.trim())throw new Error("Enter a photo description.");if(!consent.checked)throw new Error("Confirm permission first.");
     status("Uploading photo…");await request("/api/admin",{action:"add_photo",listingId:row.id,photo:encoded,altText:alt.value,consentConfirmed:true});await refresh();status("Photo uploaded and saved.");
