@@ -1,17 +1,21 @@
 {
   "name": "wardrobe-vault",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node --check public/app.js && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && npm test"
+    "build": "node --check public/app.js && node --check api/catalog.js && node --check api/member.js && node --check api/admin.js && node --check api/auth-config.js && npm test && esbuild src/client/account.mjs --bundle --platform=browser --format=esm --minify --outfile=public/account-bundle.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "pg": "^8.16.3",
-    "jose": "^6.1.0"
+    "jose": "^6.1.0",
+    "@neon/auth": "0.9.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

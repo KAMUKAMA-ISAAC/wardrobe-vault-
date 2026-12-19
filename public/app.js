@@ -10,8 +10,8 @@ function openDialog(title,contents){
   if(!$("detailsDialog").open)$("detailsDialog").showModal();
 }
 $("closeDialog").addEventListener("click",()=>$("detailsDialog").close());
-$("accountButton").addEventListener("click",()=>openDialog("Your vault",[make("p","Account access is not yet connected in this development version. Listing submissions, offers and purchases will become available after authentication is verified.")]));
-$("sellButton").addEventListener("click",()=>openDialog("Sell a piece",[make("p","Our team will review your submission, arrange an inspection and agree on exclusive listing terms. You keep the piece until it sells."),make("p","Online submissions are not yet enabled in this development version.")]));
+$("accountButton").addEventListener("click",()=>location.assign("/account.html"));
+$("sellButton").addEventListener("click",()=>location.assign("/account.html"));
 function safeImage(value){try{const u=new URL(value);return u.protocol==="https:"&&u.username===""&&u.password===""?u.href:null;}catch{return null}}
 function image(item,cls){const src=safeImage(item.imageUrl);if(!src)return null;const img=make("img");img.src=src;img.alt=item.title;img.loading="lazy";img.className=cls||"";return img}
 function showPiece(item){

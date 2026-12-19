@@ -1,0 +1,57 @@
+import { createAuthClient } from "@neon/auth";
+const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+let auth,signUp=false,busy=false;
+function status(msg){$("accountStatus").textContent=msg;}
+function errorMessage(error){return typeof error?.message==="string"?error.message:"Please try again."}
+async function request(path,data){
+ const t=await auth.token();if(t.error||!t.data?.token)throw new Error("Your session has expired. Please sign in again.");
+ const response=await fetch(path,{method:data?"POST":"GET",headers:{Authorization:"Bearer "+t.data.token,...(data?{"Content-Type":"application/json"}:{})},body:data?JSON.stringify(data):undefined,cache:"no-store"});
+ const body=await response.json();
+ if(!response.ok){const error=new Error(body.error||"Request failed");error.status=response.status;throw error;}
+ return body;
+}
+async function run(action){if(busy)return;busy=true;for(const b of document.querySelectorAll("button"))b.disabled=true;try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of document.querySelectorAll("button"))b.disabled=false;}}
+function authMode(){show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Already have an account? Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+$("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
+$("authForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{const f=new FormData(e.currentTarget);const data={email:String(f.get("email")),password:String(f.get("password"))};const result=signUp?await auth.signUp.email({...data,name:String(f.get("name"))}):await auth.signIn.email(data);e.currentTarget.reset();if(result.error)throw new Error(result.error.message||"Sign-in unsuccessful");await refresh();});});
+$("signOut").addEventListener("click",()=>run(async()=>{const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
+$("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
+$("submitForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{const f=Object.fromEntries(new FormData(e.currentTarget));await request("/api/member",{...f,action:"submit",askingPrice:Number(f.askingPrice)});e.currentTarget.reset();await refresh();status("Your piece was submitted for review.");});});
+const money=n=>"UGX "+new Intl.NumberFormat("en-UG").format(Number(n));
+const date=n=>n?new Date(n).toLocaleDateString("en-UG",{dateStyle:"medium"}):"";
+function actionButton(title,action){const b=el("button",title,"text-action");b.type="button";b.addEventListener("click",()=>run(action));return b;}
+function listingCard(row){const card=el("article",undefined,"listing");card.append(el("h3",row.title),el("p",row.status.replaceAll("_"," "),"subtle"),el("p",money(row.asking_price)));
+ if(row.agreement_id){card.append(el("p","Exclusive period: "+date(row.starts_at)+" – "+date(row.expires_at)));if(row.terms_text)card.append(el("div",row.terms_text,"terms"));if(!row.seller_accepted_at&&Date.parse(row.expires_at)>Date.now())card.append(actionButton("Accept displayed agreement",async()=>{await request("/api/member",{action:"accept_agreement",agreementId:row.agreement_id});await refresh();status("Agreement acceptance recorded.");}));else if(row.seller_accepted_at)card.append(el("p","Accepted "+date(row.seller_accepted_at),"subtle"));}
+ return card;
+}
+const mutateAdmin=async(data)=>{await request("/api/admin",data);await refresh();status("Review updated.");};
+function adminCard(row){
+ const card=el("article",undefined,"listing");card.append(el("h3",row.title),el("p",row.display_name+" · "+row.status+" · "+money(row.asking_price)),el("p",row.expires_at?"Expires "+date(row.expires_at):"No agreement","subtle"));
+ const actions=el("div",undefined,"actions");card.append(actions);
+ const action=(title,data)=>actions.append(actionButton(title,()=>mutateAdmin({listingId:row.id,...data})));
+ if(!row.seller_verified_at)action("Verify seller", {action:"verify_seller",sellerId:row.seller_id});
+ if(row.status==="submitted")action("Start inspection",{action:"start_inspection"});
+ if(row.status==="inspection"){
+  const condition=el("input");condition.placeholder="Inspection condition";condition.setAttribute("aria-label","Inspection condition");const box=el("div",undefined,"admin-form");box.append(condition,actionButton("Record inspection",()=>mutateAdmin({action:"record_inspection",listingId:row.id,condition:condition.value})));card.append(box);
+  if(row.inspection_at&&row.seller_verified_at){const terms=el("textarea");terms.placeholder="Reviewed agreement terms";terms.setAttribute("aria-label","Agreement terms");const b=el("div",undefined,"admin-form");b.append(terms,actionButton("Prepare agreement",()=>mutateAdmin({action:"prepare_agreement",listingId:row.id,terms:terms.value})));card.append(b);}
+ }
+ if(["inspection","agreement"].includes(row.status)){const url=el("input");url.type="url";url.placeholder="Approved photo HTTPS URL";url.setAttribute("aria-label","Approved photo URL");const alt=el("input");alt.placeholder="Photo description";alt.setAttribute("aria-label","Photo description");const consent=el("input");consent.type="checkbox";const label=el("label","Permission confirmed");label.prepend(consent);const b=el("div",undefined,"admin-form");b.append(url,alt,label,actionButton("Add approved photo",()=>mutateAdmin({action:"add_photo",listingId:row.id,imageUrl:url.value,altText:alt.value,consentConfirmed:consent.checked})));card.append(b);}
+ if(row.status==="agreement"&&row.seller_accepted_at)action("Publish listing",{action:"publish",agreementId:row.agreement_id});
+ if(["submitted","inspection","agreement"].includes(row.status))action("Reject listing",{action:"reject"});
+ if(["published","expired"].includes(row.status))action("Remove listing",{action:"remove"});
+ return card;
+}
+async function refresh(){
+ const session=await auth.getSession();
+ if(session.error)throw new Error(session.error.message||"Account unavailable");
+ const user=session.data?.user;
+ show("authPanel",!user);show("memberPanel",!!user);show("profilePanel",false);show("vaultPanel",false);show("adminPanel",false);
+ if(!user){status("Sign in to manage your Wardrobe Vault.");return;}
+ $("memberIdentity").textContent=user.name||user.email||"Signed in";
+ let member;
+ try{member=await request("/api/member");}catch(e){if(e.status!==409)throw e;show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("Set up your public profile.");return;}
+ show("vaultPanel",true);status("");const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
+ if(member.profile?.role==="admin"){const r=await request("/api/admin");show("adminPanel",true);$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));}
+}
+try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl}=await config.json();auth=createAuthClient(baseUrl);await refresh();}catch(e){status(errorMessage(e));}
