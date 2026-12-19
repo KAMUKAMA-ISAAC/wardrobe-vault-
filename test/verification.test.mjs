@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {verifiedName} from "../public/verification.mjs";
+function fake(){const doc={createElement(){return {className:"",textContent:"",attributes:{},setAttribute(k,v){this.attributes[k]=v;}};}};let name="";const node={ownerDocument:doc,children:[],append(c){this.children.push(c);},set textContent(v){name=v;this.children=[];},get textContent(){return name;}};return node;}
+test("only server-confirmed verification renders a burgundy tick",()=>{const n=fake();verifiedName(n,"Verified person",true);assert.equal(n.textContent,"Verified person");assert.equal(n.children.length,1);assert.equal(n.children[0].className,"verification-tick");assert.equal(n.children[0].textContent,"✓");assert.equal(n.children[0].attributes["aria-label"],"Verified member");});
+test("unverified, missing or nonboolean verification never renders a badge",()=>{const n=fake();for(const flag of [false,undefined,null,"true",1]){verifiedName(n,"Member",flag);assert.equal(n.children.length,0);}verifiedName(n,"Member",true);verifiedName(n,"Member",false);assert.equal(n.children.length,0);});

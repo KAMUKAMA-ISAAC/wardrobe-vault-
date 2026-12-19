@@ -13,7 +13,7 @@ export default async function handler(req,res){
    if(req.query?.mode==="social")return res.status(200).json(await readSocial(db(),actor.id,req.query));
    const [saved,following,requests]=await Promise.all([
     db().query("SELECT listing_id,kind FROM saved_listings WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 300",[actor.id]),
-    db().query("SELECT f.seller_id,p.display_name FROM seller_follows f JOIN profiles p ON p.id=f.seller_id WHERE f.profile_id=$1 AND p.deactivated_at IS NULL ORDER BY f.created_at DESC LIMIT 500",[actor.id]),
+    db().query("SELECT f.seller_id,p.display_name,(p.seller_verified_at IS NOT NULL) AS verified_seller FROM seller_follows f JOIN profiles p ON p.id=f.seller_id WHERE f.profile_id=$1 AND p.deactivated_at IS NULL ORDER BY f.created_at DESC LIMIT 500",[actor.id]),
     db().query("SELECT id,details,budget_ugx,status,created_at FROM concierge_requests WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 50",[actor.id])]);
    return res.status(200).json({selfId:actor.id,saved:saved.rows,following:following.rows,requests:requests.rows});
   }

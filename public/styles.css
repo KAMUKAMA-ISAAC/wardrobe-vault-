@@ -218,3 +218,10 @@ html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .
  .piece-name{font-size:clamp(23px,6.1vw,30px);line-height:1.13}
 }
 @media(max-width:350px){.hero h1{font-size:40px}.section-heading h2{font-size:35px}.dialog-inner h2{font-size:30px}}
+
+/* A consistent burgundy verification badge next to administrator-verified names. */
+.verification-tick{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:1rem;height:1rem;min-width:1rem;flex:none;margin-inline-start:.36em;border-radius:50%;background:#582d3b;color:#fffaf2;font:700 .72rem/1 "DM Sans",Arial,sans-serif;letter-spacing:0;white-space:nowrap;box-shadow:0 0 0 1px #582d3b;text-decoration:none}
+#profileDisplayName .verification-tick,#personName .verification-tick,.section-heading h2 .verification-tick{width:1.35rem;height:1.35rem;min-width:1.35rem;font-size:.9rem;vertical-align:.18em}
+.people-name .verification-tick{vertical-align:.1em}
+html[data-theme="dark"] .verification-tick{background:#582d3b;color:#fffaf2;box-shadow:0 0 0 1px #c994a4}
+@media(max-width:700px){#profileDisplayName .verification-tick,#personName .verification-tick,.section-heading h2 .verification-tick{width:1.15rem;height:1.15rem;min-width:1.15rem;font-size:.8rem;vertical-align:.16em}}
