@@ -3,8 +3,8 @@ import {promisify} from "node:util";
 import {HttpError} from "./http.mjs";
 const derive=promisify(scrypt),options={N:131072,r:8,p:1,maxmem:192*1024*1024};
 export const vaultSeconds=1800;
-export function validPassphrase(value){return typeof value==="string"&&value.length<=128&&(/^[0-9]{8,128}$/.test(value)||value.length>=12&&value.trim().length>=12);}
-export async function hashPassphrase(value){if(!validPassphrase(value))throw new HttpError(400,"Use a PIN of at least 8 digits or a passphrase of at least 12 characters.");const salt=randomBytes(16).toString("hex");return {salt,hash:(await derive(value,salt,32,options)).toString("hex")};}
+export function validPassphrase(value){return typeof value==="string"&&value.length<=128&&(/^[0-9]{4,128}$/.test(value)||value.length>=12&&value.trim().length>=12);}
+export async function hashPassphrase(value){if(!validPassphrase(value))throw new HttpError(400,"Use a PIN of at least 4 digits or a passphrase of at least 12 characters.");const salt=randomBytes(16).toString("hex");return {salt,hash:(await derive(value,salt,32,options)).toString("hex")};}
 export async function matchesPassphrase(value,salt,hash){if(typeof value!=="string"||value.length>128||!value.length||!(/^[a-f0-9]{32}$/.test(salt||""))||!(/^[a-f0-9]{64}$/.test(hash||"")))return false;const candidate=await derive(value,salt,32,options);return timingSafeEqual(candidate,Buffer.from(hash,"hex"));}
 export function tokenDigest(token){return typeof token==="string"&&/^[a-f0-9]{64}$/.test(token)?createHash("sha256").update(token).digest("hex"):null;}
 export function vaultToken(req){const part=String(req.headers?.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("__Secure-wv_vault="));return tokenDigest(part?.slice("__Secure-wv_vault=".length));}
