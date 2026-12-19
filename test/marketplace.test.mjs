@@ -1,0 +1,12 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { quote, isPurchasable, validateOffer } from "../src/domain/marketplace.mjs";
+const now="2026-12-19T12:00:00Z";
+const good={status:"published",sellerVerified:true,agreementAccepted:true,expiresAt:"2027-03-19T12:00:00Z",sellerId:"s1",askingPrice:1000000,buyerFeeBps:1000,sellerFeeBps:500};
+test("default commission split",()=>assert.deepEqual(quote(1000000),{base:1000000,buyerFee:100000,sellerFee:50000,buyerTotal:1100000,sellerPayout:950000,vaultRevenue:150000}));
+test("integer rounding and conservation",()=>{const q=quote(123457);assert.equal(q.buyerTotal,q.sellerPayout+q.vaultRevenue);assert.ok(Number.isInteger(q.buyerFee));});
+test("approved listing and exact expiry cutoff",()=>{assert.equal(isPurchasable(good,now),true);assert.equal(isPurchasable(good,good.expiresAt),false);});
+test("unapproved, unsigned or reserved listing blocked",()=>{for(const patch of [{sellerVerified:false},{agreementAccepted:false},{status:"reserved"}])assert.equal(isPurchasable({...good,...patch},now),false);});
+test("offer calculates both fees",()=>assert.equal(validateOffer(good,"b1",800000,now).buyerTotal,880000));
+test("invalid or self offers refused",()=>{assert.throws(()=>validateOffer(good,"s1",500000,now));assert.throws(()=>validateOffer(good,"b1",-1,now));assert.throws(()=>validateOffer(good,"b1",900000,good.expiresAt));});
+test("invalid fee or base rejected",()=>{assert.throws(()=>quote(1000000,-5,500));assert.throws(()=>quote(0));assert.throws(()=>quote(12.5));});
