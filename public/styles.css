@@ -35,3 +35,13 @@ footer{max-width:1440px;margin:auto;display:flex;gap:24px;justify-content:space-
 @media(max-width:850px){.wordmark{gap:7px}.wordmark .brand-symbol{width:42px;height:42px}.wordmark .brand-primary{font-size:29px}.wordmark .brand-secondary{font-size:8px}}
 @media(max-width:700px){.wordmark .brand-symbol{width:37px;height:37px}.wordmark .brand-primary{font-size:27px}.monogram{width:51px;height:51px;margin-bottom:17px}.footer-name .brand-symbol{width:34px;height:34px}.footer-name .brand-primary{font-size:25px}}
 @media(max-width:350px){.wordmark{gap:5px}.wordmark .brand-symbol{width:32px;height:32px}.wordmark .brand-primary{font-size:24px}}
+
+/* Couture gallery presentation — a larger image, restrained espresso frame and ivory mat. */
+.hero{max-width:1600px;grid-template-columns:minmax(0,.79fr) minmax(0,1.31fr);gap:clamp(24px,3.6vw,58px);padding:clamp(32px,4.2vw,62px) clamp(22px,4vw,64px) 0;align-items:center}
+.hero-copy{padding:32px 0 32px;min-width:0}
+.hero h1{font-size:clamp(60px,6.9vw,112px)}
+.hero-image,.account-editorial{border:1px solid #51423a;padding:clamp(10px,1.35vw,20px);background:#eee6d9;box-shadow:0 12px 30px rgba(52,42,39,.12),inset 0 0 0 3px #faf6ed}
+.hero-image img{display:block;width:100%;height:auto;aspect-ratio:1456/1084;object-fit:cover;object-position:center;border:1px solid #aa9b87;background:#17130f}
+@media(max-width:1000px){.hero{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:26px}.hero h1{font-size:clamp(48px,6.4vw,94px)}.hero-copy{padding:12px 0}}
+@media(max-width:700px){.hero{display:grid;grid-template-columns:1fr;gap:22px;padding:25px 15px 0}.hero-copy{padding:12px 7px 8px}.hero h1{font-size:clamp(52px,12vw,84px)}.hero-image{padding:9px;box-shadow:0 7px 22px rgba(52,42,39,.10),inset 0 0 0 2px #faf6ed}.hero-image img{height:auto;aspect-ratio:1456/1084}}
+@media(max-width:350px){.hero h1{font-size:44px}.hero{padding-inline:12px}.hero-image{padding:7px}}
