@@ -1,4 +1,5 @@
 import {verifiedName} from "../../public/verification.mjs";
+import {uiIcon} from "../../public/ui-icons.mjs";
 import { createAuthClient } from "@neon/auth";
 import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
 import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
@@ -9,6 +10,7 @@ import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 mountFilePickers();
+for(const anchor of document.querySelectorAll("[data-hub-icon]")){const label=el("span");while(anchor.firstChild)label.append(anchor.firstChild);anchor.append(uiIcon(anchor.dataset.hubIcon),label);}
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
 const pageParams=new URLSearchParams(location.search);
@@ -251,7 +253,7 @@ async function renderCheckout(profileId){
   description.append(el("h2",item.title),el("p",[item.designer,item.size].filter(Boolean).join(" · ")));piece.append(description);summary.append(piece);
   const details=el("dl");for(const [label,value] of [["Asking price",money(item.askingPrice)],["Buyer fee",money(item.price-item.askingPrice)],["Total before delivery",money(item.price)]]){const line=el("div",undefined,label==="Total before delivery"?"checkout-total":undefined);line.append(el("dt",label),el("dd",value));details.append(line);}summary.append(details);
   const pay=el("button","Pay with Flutterwave","button");pay.disabled=true;pay.type="button";
-  const note=el("p","Online payment is not available yet. No order has been placed and no payment will be taken.","subtle");summary.append(pay,note);
+  const note=el("p","Online payment is not available yet. No order has been placed and no payment will be taken.","checkout-notice");note.prepend(uiIcon("lock"));summary.append(pay,note);
   $("checkoutBack").href="/?piece="+encodeURIComponent(id);host.replaceChildren(summary);
  }catch{host.replaceChildren(el("p","Unable to load checkout. Please try again."));}
 }

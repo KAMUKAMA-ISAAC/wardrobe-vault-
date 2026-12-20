@@ -336,3 +336,38 @@ html[data-theme="dark"] .profile-facts .profile-verification[data-verified="true
 #memberPanel[data-member-section="listings"] #myListingsPanel,#memberPanel[data-member-section="sell"] #submissionPanel{max-width:840px;width:100%;margin-inline:auto}
 #memberPanel[data-member-section] > #offersPanel,#memberPanel[data-member-section] > #conciergePanel,#memberPanel[data-member-section] > #notificationsPanel,#memberPanel[data-member-section] > #ordersPanel{max-width:840px;margin-inline:auto}
 @media(max-width:500px){.vault-menu-grid{gap:8px}.vault-menu-grid .text-action{font-size:13px;min-height:53px;padding:9px 6px}.checkout-piece img{width:82px;height:105px}.checkout-piece{gap:13px}}
+
+/* Matching member controls and checkout finish. */
+.vault-menu{max-width:950px;padding:clamp(18px,3vw,30px)}
+.vault-menu-grid{gap:11px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.vault-menu-grid .text-action,.profile-shortcuts .text-action{display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;color:var(--ink);background:var(--surface);border-color:var(--line)}
+.vault-menu-grid .text-action{min-height:76px;padding:16px 14px;font-size:14px}
+.vault-menu-grid .text-action>.ui-icon,.profile-shortcuts .text-action>.ui-icon{width:22px;height:22px;flex:none;stroke-width:1.6;color:var(--wine)}
+.vault-menu-grid .text-action:hover,.profile-shortcuts .text-action:hover{background:var(--surface-alt);border-color:var(--wine)}
+.profile-shortcuts .text-action{padding:12px 10px;min-height:55px}
+.profile-shortcuts .text-action .ui-icon{width:19px;height:19px}
+.profile-shortcuts .text-action>span{min-width:0;overflow-wrap:anywhere}
+.profile-unread{margin-left:4px}
+.checkout-panel{max-width:850px;padding:clamp(22px,4vw,40px)}
+.checkout-piece{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.checkout-piece p{color:var(--muted);font-size:14px}
+.checkout-piece img{width:120px;height:148px;border-radius:10px;border:1px solid var(--line)}
+.checkout-summary .checkout-total{border-bottom:0;padding:18px 0 6px}
+.checkout-summary .checkout-total dd{font-size:23px;line-height:1.2;white-space:nowrap}
+.checkout-summary .button:disabled{opacity:1;background:var(--surface-alt);color:var(--muted);border-color:var(--line);box-shadow:none}
+.checkout-notice{display:flex;align-items:flex-start;gap:9px;margin:0!important;padding:13px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:13px;line-height:1.5}
+.checkout-notice .ui-icon{width:18px;height:18px;flex:none;margin-top:1px}
+.checkout-panel #checkoutBack{min-height:44px}
+html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="dark"] .profile-shortcuts .text-action>.ui-icon{color:#d3a4b1}
+@media(max-width:760px){
+ .vault-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .vault-menu-grid .text-action{min-height:64px;padding:11px 9px;font-size:12px;gap:8px}
+ .vault-menu-grid .text-action>.ui-icon{width:19px;height:19px}
+ #profileDetailsPanel .profile-shortcuts .text-action{justify-content:flex-start;padding:9px 7px;gap:6px}
+ #profileDetailsPanel .profile-shortcuts .text-action>.ui-icon{width:16px;height:16px}
+ .checkout-panel{padding:19px 15px}
+ .checkout-piece img{width:89px;height:113px}
+ .checkout-summary .checkout-total{font-size:17px}
+ .checkout-summary .checkout-total dd{font-size:20px}
+}
+@media(max-width:350px){.vault-menu-grid .text-action{font-size:11px;gap:5px;padding:8px 6px}.vault-menu-grid .text-action>.ui-icon{width:16px;height:16px}.checkout-summary .checkout-total dd{font-size:18px}}
