@@ -4,6 +4,7 @@ import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
 import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
 import { decorateFilePicker,mountFilePickers } from "./file-picker.mjs";
 import {profileView} from "./profile-view.mjs";
+import {memberSection,memberTitle} from "./member-section.mjs";
 import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -15,7 +16,8 @@ const profilePage=!adminPage&&!sellingPage&&pageParams.get("profile")==="1";
 const personId=/^[0-9a-f-]{36}$/i.test(pageParams.get("person")||"")?pageParams.get("person"):"";
 const socialPage=!adminPage&&!sellingPage&&!profilePage&&(pageParams.has("people")||Boolean(personId));
 const socialList=["discover","followers","following"].includes(pageParams.get("people"))?pageParams.get("people"):personId?"followers":"discover";
-if(socialPage){document.title=(personId?"Member profile":"People")+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=personId?"Member profile":"People";$("sellBackLink").textContent="My vault";}
+const personOnly=Boolean(personId)&&!pageParams.has("people");
+if(socialPage){const title=personOnly?"Member profile":socialList==="followers"?"Followers":socialList==="following"?"Following":"Discover people";document.title=title+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=title;$("sellBackLink").textContent="My vault";}
 if(profilePage){
  document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";
  const compactProfile=matchMedia("(max-width: 760px)"), memberPanel=$("memberPanel"), controls=memberPanel.querySelector(".member-bar"), profilePanel=$("profileDetailsPanel");
@@ -48,7 +50,7 @@ async function sendRecovery(email){const r=await auth.forgetPassword.emailOtp({e
 $("recoveryEmailForm").addEventListener("submit",e=>{e.preventDefault();const email=e.currentTarget.elements.email.value.trim();run(()=>sendRecovery(email));});
 $("resendCode").addEventListener("click",()=>{if(recoveryEmail)run(()=>sendRecovery(recoveryEmail));});
 $("recoveryCodeForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);if(f.get("password")!==f.get("confirm"))throw new Error("The passwords do not match.");if(!recoveryEmail)throw new Error("Request a new code first.");const r=await auth.emailOtp.resetPassword({email:recoveryEmail,otp:String(f.get("otp")),password:String(f.get("password"))});if(r.error)throw new Error("The code may be invalid or expired. Try again or request a new code.");form.reset();recoveryMode(false);status("Password updated. Please sign in with your new password.");});});
-function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+(adminPage?"/admin":sellingPage?"/sell":"/account.html"+location.search)});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
+function social(provider){return run(async()=>{const r=await auth.signIn.social({provider,callbackURL:location.origin+(adminPage?"/admin":sellingPage?"/sell":"/account.html"+location.search+location.hash)});if(r.error)throw new Error("Unable to continue with "+provider+". Please try again.");});}
 $("googleSignIn").addEventListener("click",()=>{if(googleAvailable)social("google");});
 $("appleSignIn").addEventListener("click",()=>{if(appleAvailable)social("apple");});
 $("switchAuth").addEventListener("click",()=>{signUp=!signUp;authMode();});
@@ -90,7 +92,7 @@ $("offerForm").elements.baseAmount.addEventListener("input",updateOfferEstimate)
 $("offerForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{
  if(!selectedOfferPiece)throw new Error("This piece is unavailable.");
  const result=await request("/api/offers",{action:"make",listingId:selectedOfferPiece.id,baseAmount:Number(form.elements.baseAmount.value)});
- form.reset();history.replaceState(null,"","/account.html");await refresh();status("Offer sent. Total including buyer fee: "+money(result.buyerTotal)+".");
+ form.reset();history.replaceState(null,"","/account.html?section=offers");await refresh();status("Offer sent. Total including buyer fee: "+money(result.buyerTotal)+".");
 });});
 function offerCard(offer,enabled,checkoutEnabled){
  const card=el("article",undefined,"listing");
@@ -104,24 +106,25 @@ function offerCard(offer,enabled,checkoutEnabled){
  }
  return card;
 }
-async function refreshOffers(){
+async function refreshOffers(onlyForm=false){
  selectedOfferPiece=null;
  try{
    const {offers,enabled,checkoutEnabled}=await request("/api/offers");
-   if(!enabled&&!offers.length){show("offersPanel",false);show("makeOfferPanel",false);return;}
+   if(!enabled&&!offers.length){show("offersPanel",true);show("makeOfferPanel",false);$("offerList").hidden=false;$("offerList").replaceChildren(el("p","Offers are not open yet."));return;}
    show("offersPanel",true);
+   $("offerList").hidden=onlyForm;
    $("offerList").replaceChildren(...(offers.length?offers.map(o=>offerCard(o,enabled,checkoutEnabled)):[el("p","No offers yet.","subtle")]));
    const wanted=new URLSearchParams(location.search).get("offer");
-   if(!enabled||!wanted){show("makeOfferPanel",false);return;}
-   const response=await fetch("/api/catalog",{cache:"no-store"});if(!response.ok)throw new Error("Collection unavailable.");
+   if(!enabled||!wanted){show("makeOfferPanel",false);if(onlyForm){$("offerList").hidden=false;$("offerList").replaceChildren(el("p","Offers are currently unavailable."));}return;}
+   const response=await fetch("/api/catalog?listingId="+encodeURIComponent(wanted),{cache:"no-store"});if(!response.ok)throw new Error("Collection unavailable.");
    const body=await response.json();
-   const item=body.items.find(i=>i.id===wanted);
+   const item=body.items.find(i=>i.id===wanted&&!i.earlyAccess);
    if(!item||!Number.isSafeInteger(item.askingPrice)||!Number.isInteger(item.buyerFeeBps)||item.askingPrice<2){show("makeOfferPanel",false);status("This piece is no longer available for offers.");return;}
    selectedOfferPiece=item;
    $("offerPieceTitle").textContent=item.title;
    $("offerForm").elements.baseAmount.max=String(item.askingPrice-1);
    show("makeOfferPanel",true);updateOfferEstimate();
- }catch{show("offersPanel",false);if(new URLSearchParams(location.search).has("offer"))status("Offers are currently unavailable. Please try again later.");}
+ }catch{show("offersPanel",true);show("makeOfferPanel",false);$("offerList").hidden=false;$("offerList").replaceChildren(el("p","Offers are currently unavailable. Please try again later."));}
 }
 function deleteButton(label,confirmText,action,allowed=true){const b=actionButton(label,async()=>{if(window.confirm(confirmText))await action();});b.classList.add("delete-action");if(!allowed){b.disabled=true;b.title="Protected by an active order or reservation";b.setAttribute("aria-label",label+" unavailable while an order or reservation is active");}return b;}
 function listingCard(row){const card=el("article",undefined,"listing");card.append(el("h3",row.title),el("p",row.status.replaceAll("_"," "),"subtle"),el("p",money(row.asking_price)));
@@ -202,7 +205,7 @@ $("vaultPassphraseForm").addEventListener("submit",e=>{e.preventDefault();const 
 $("readNotifications").addEventListener("click",()=>run(async()=>{await request("/api/member",{action:"read_notifications"});await refresh();status("Notifications marked as read.");}));
 $("coverForm").addEventListener("submit",e=>{e.preventDefault();const file=e.currentTarget.elements.photo.files?.[0];run(async()=>{const photo=await encodeFile(file);if(!photo)throw new Error("Select a cover image.");await request("/api/admin",{action:"set_cover",photo});$("coverPreview").src="/api/cover?v="+Date.now();document.querySelector(".account-editorial img").src="/api/cover?v="+Date.now();status("Cover photo updated.");});});
 $("feesForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{await mutateAdmin({action:"set_fees",buyerBps:Math.round(Number(f.get("buyer"))*100),sellerBps:Math.round(Number(f.get("seller"))*100)});});});
-function orderCard(o,admin=false){const card=el("article",undefined,"listing");const parties=el("p");if(admin)parties.append(verifiedName(el("span"),o.buyer,Boolean(o.buyer_verified_at))," · ",verifiedName(el("span"),o.seller,Boolean(o.seller_verified_at)));else parties.textContent=o.direction==="purchase"?"Purchase":"Sale";card.append(el("h3",o.title),el("p",o.status.replaceAll("_"," "),"subtle"),parties,el("p",o.direction==="sale"?"Seller payout: "+money(o.seller_payout):"Total: "+money(o.buyer_total)),el("p",date(o.created_at),"subtle"));if(admin){const next={paid:"collection",collection:"inspected",inspected:"shipped",shipped:"delivered",delivered:"payout_pending"}[o.status];if(next)card.append(actionButton("Mark "+next.replaceAll("_"," "),()=>mutateAdmin({action:"advance_order",orderId:o.id,status:next})));card.append(deleteButton("Delete order","Delete this order from the active admin view? Transaction history will be retained.",()=>mutateAdmin({action:"delete_order",orderId:o.id}),o.can_delete===true));}else if(o.direction==="purchase"&&o.status==="closed"&&!o.resold)card.append(actionButton("Resell this piece",async()=>{submitForm.elements.sourceOrderId.value=o.id;submitForm.elements.title.value=o.title;submitForm.elements.designer.value=o.designer||"";submitForm.elements.category.value=o.category||"Other";submitForm.elements.size.value=o.size||"";setSellerStep(0);$("submissionPanel").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});status("Add photos and a new story for fresh inspection.");}));return card;}
+function orderCard(o,admin=false){const card=el("article",undefined,"listing");const parties=el("p");if(admin)parties.append(verifiedName(el("span"),o.buyer,Boolean(o.buyer_verified_at))," · ",verifiedName(el("span"),o.seller,Boolean(o.seller_verified_at)));else parties.textContent=o.direction==="purchase"?"Purchase":"Sale";card.append(el("h3",o.title),el("p",o.status.replaceAll("_"," "),"subtle"),parties,el("p",o.direction==="sale"?"Seller payout: "+money(o.seller_payout):"Total: "+money(o.buyer_total)),el("p",date(o.created_at),"subtle"));if(admin){const next={paid:"collection",collection:"inspected",inspected:"shipped",shipped:"delivered",delivered:"payout_pending"}[o.status];if(next)card.append(actionButton("Mark "+next.replaceAll("_"," "),()=>mutateAdmin({action:"advance_order",orderId:o.id,status:next})));card.append(deleteButton("Delete order","Delete this order from the active admin view? Transaction history will be retained.",()=>mutateAdmin({action:"delete_order",orderId:o.id}),o.can_delete===true));}else if(o.direction==="purchase"&&o.status==="closed"&&!o.resold)card.append(actionButton("Resell this piece",async()=>{submitForm.elements.sourceOrderId.value=o.id;submitForm.elements.title.value=o.title;submitForm.elements.designer.value=o.designer||"";submitForm.elements.category.value=o.category||"Other";submitForm.elements.size.value=o.size||"";setSellerStep(0);history.pushState(null,"","/account.html?section=sell");await refresh();$("submissionPanel").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});status("Add photos and a new story for fresh inspection.");}));return card;}
 function renderMemberExtras(member){show("notificationsPanel",true);show("ordersPanel",true);const notices=member.notifications||[],orders=member.orders||[];show("deleteNotifications",notices.length>0);show("readNotifications",notices.some(n=>!n.read_at));$("notificationList").replaceChildren(...(notices.length?notices.map(n=>{const item=el("article",undefined,"listing");item.append(el("p",notificationNames[n.kind]||n.kind.replaceAll("."," ")+(n.read_at?"":" · New")),el("p",date(n.created_at)+(n.read_at?" · Read":" · Unread"),"subtle"),deleteButton("Delete","Delete this notification?",async()=>{await request("/api/member",{action:"delete_notification",notificationId:n.id});await refresh();}));return item;}):[el("p","No notifications yet.","subtle")]));$("orderList").replaceChildren(...(orders.length?orders.map(o=>orderCard(o)):[el("p","No purchases or sales yet.","subtle")]));}
 function dateInput(value){return value?new Date(value).toISOString():null;}
 $("dropForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(()=>mutateAdmin({action:"create_drop",title:f.get("title"),startsAt:dateInput(f.get("startsAt")),earlyAt:dateInput(f.get("earlyAt"))}));});
@@ -236,9 +239,25 @@ function renderAdminExtras(r){$("vaultConfiguration").textContent=r.vaultConfigu
  $("adminPromos").replaceChildren(...((r.promos||[]).length?r.promos.map(p=>{const card=el("article",undefined,"listing");card.append(el("h4",p.code),el("p",p.percentage_bps/100+"% · Draft","subtle"));card.append(deleteButton("Delete draft","Delete this promotion draft?",()=>mutateAdmin({action:"delete_promo",promoId:p.id})));return card;}):[el("p","No promotion drafts yet.","subtle")]));
  $("adminConcierge").replaceChildren(...((r.concierge||[]).length?r.concierge.map(c=>{const card=el("article",undefined,"listing");card.append(el("h3",c.display_name),el("p",c.details),el("p",c.status+(c.budget_ugx?" · "+money(c.budget_ugx):""),"subtle"));if(c.status==="submitted")card.append(actionButton("Mark reviewed",()=>mutateAdmin({action:"concierge_status",requestId:c.id,status:"reviewed"})));if(c.status!=="closed")card.append(actionButton("Close request",()=>mutateAdmin({action:"concierge_status",requestId:c.id,status:"closed"})));else card.append(deleteButton("Delete request","Delete this closed concierge request?",()=>mutateAdmin({action:"delete_concierge",requestId:c.id})));return card;}):[el("p","No concierge requests yet.","subtle")]));
 }
+async function renderCheckout(profileId){
+ const host=$("checkoutContent"),id=new URLSearchParams(location.search).get("purchase");host.replaceChildren(el("p","Checking piece availability…"));
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||"")){host.replaceChildren(el("p","This piece is unavailable."));return;}
+ try{
+  const data=await request("/api/catalog?listingId="+encodeURIComponent(id)),item=data.items?.find(i=>i.id===id&&!i.earlyAccess);
+  if(!item||item.sellerId===profileId||!Number.isSafeInteger(item.askingPrice)||!Number.isSafeInteger(item.price)||item.price<item.askingPrice){host.replaceChildren(el("p","This piece is unavailable for purchase."));return;}
+  const summary=el("div",undefined,"checkout-summary"),piece=el("div",undefined,"checkout-piece"),description=el("div");
+  if(item.imageUrl){const photo=el("img");photo.src=item.imageUrl;photo.alt=item.title;piece.append(photo);}
+  description.append(el("h2",item.title),el("p",[item.designer,item.size].filter(Boolean).join(" · ")));piece.append(description);summary.append(piece);
+  const details=el("dl");for(const [label,value] of [["Asking price",money(item.askingPrice)],["Buyer fee",money(item.price-item.askingPrice)],["Total before delivery",money(item.price)]]){const line=el("div",undefined,label==="Total before delivery"?"checkout-total":undefined);line.append(el("dt",label),el("dd",value));details.append(line);}summary.append(details);
+  const pay=el("button","Pay with Flutterwave","button");pay.disabled=true;pay.type="button";
+  const note=el("p","Online payment is not available yet. No order has been placed and no payment will be taken.","subtle");summary.append(pay,note);
+  $("checkoutBack").href="/?piece="+encodeURIComponent(id);host.replaceChildren(summary);
+ }catch{host.replaceChildren(el("p","Unable to load checkout. Please try again."));}
+}
+
 let renderedUser=null;
 function finishAccountLoading(){document.body.classList.remove("account-loading");show("accountLoading",false);}
-function hideWorkspace(){for(const id of ["profilePanel","profileDetailsPanel","socialPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
+function hideWorkspace(){delete $("memberPanel").dataset.memberSection;for(const id of ["vaultMenu","checkoutPanel","profilePanel","profileDetailsPanel","socialPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
 let peopleOffset=0,peopleQuery="",peopleData=null;
 const personHref=id=>"/account.html?person="+encodeURIComponent(id);
 const peopleHref=(list,id="")=>"/account.html?people="+list+(id?"&person="+encodeURIComponent(id):"");
@@ -250,6 +269,7 @@ function followControl(person,selfId){
  control.className=person.followed_by_me?"text-action follow-control is-following":"button follow-control";control.setAttribute("aria-pressed",String(person.followed_by_me));control.setAttribute("aria-label",(person.followed_by_me?"Unfollow ":"Follow ")+person.display_name);return control;
 }
 function renderPersonSummary(data){
+ for(const node of document.querySelectorAll("#socialPanel .social-tabs,#peopleSearchForm,#peopleList"))node.hidden=personOnly;
  const p=data.person,showPerson=Boolean(personId);show("personSummary",showPerson);
  if(showPerson){$("personAvatar").textContent=personInitials(p.display_name);verifiedName($("personName"),p.display_name,p.verified_seller===true);$("personFollowers").textContent=p.followers_count;$("personFollowing").textContent=p.following_count;$("personFollowersLink").href=peopleHref("followers",p.id);$("personFollowingLink").href=peopleHref("following",p.id);const actions=[followControl(p,data.selfId)];if(p.verified_seller)actions.push(personLink("View wardrobe","/?seller="+encodeURIComponent(p.id)));$("personActions").replaceChildren(...actions);}
  for(const [id,list] of [["discoverPeopleTab","discover"],["followersTab","followers"],["followingTab","following"]]){const a=$(id);a.href=peopleHref(list,list==="discover"?"":personId);if(list===socialList)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
@@ -262,7 +282,7 @@ async function loadPeople(append=false){
  const q=new URLSearchParams({mode:"social",list:socialList,q:peopleQuery,offset:String(peopleOffset)});if(personId)q.set("person",personId);
  const data=await request("/api/community?"+q);peopleData=data;renderPersonSummary(data);const rows=data.people.map(p=>peopleCard(p,data.selfId));
  if(!append)$("peopleList").replaceChildren(...(rows.length?rows:[el("p","No people found.","subtle")]));else $("peopleList").append(...rows);
- show("peopleMore",data.hasMore);peopleOffset=data.nextOffset;
+ show("peopleMore",!personOnly&&data.hasMore);peopleOffset=data.nextOffset;
 }
 $("peopleSearchForm").addEventListener("submit",e=>{e.preventDefault();peopleQuery=String(new FormData(e.currentTarget).get("search")||"").trim();run(()=>loadPeople());});
 $("peopleMore").addEventListener("click",()=>run(()=>loadPeople(true)));
@@ -297,10 +317,19 @@ async function refresh(){
   for(const row of document.querySelectorAll("#adminListings [data-listing-id]"))if(openIds.has(row.dataset.listingId))row.querySelector("details").open=true;
   switchAdminSection(activeAdminSection);applyAdminSearch();status("");return;
  }
- show("profileLink",!sellingPage);if(member.profile?.role==="admin"&&!sellingPage)show("adminLink",true);else clearAdminRecords();
- const returnPiece=new URLSearchParams(location.search).get("purchase");if(!sellingPage&&/^[0-9a-f-]{36}$/i.test(returnPiece||"")){location.replace("/?piece="+encodeURIComponent(returnPiece));return;}
- show("profilePanel",false);show("adminDenied",false);finishAccountLoading();show("vaultPanel",true);show("myListingsPanel",!sellingPage);status("");try{const r=await fetch("/api/catalog",{cache:"no-store"});const d=await r.json();if(Number.isInteger(d.fees?.seller_bps))sellerFeeBps=d.fees.seller_bps;sellerEstimate();}catch{}if(sellingPage)return;const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));
- renderMemberExtras(member);await refreshOffers();await renderConcierge();const shortcutId=location.hash.slice(1);const shortcut=["myListingsPanel","notificationsPanel","ordersPanel","offersPanel","conciergePanel"].includes(shortcutId)?$(shortcutId):null;if(shortcut&&!shortcut.hidden&&!sameUser)shortcut.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});else if(new URLSearchParams(location.search).has("concierge"))$("conciergePanel").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
-
+ const section=memberSection(location.search,location.hash,sellingPage);
+ hideWorkspace();$("memberPanel").dataset.memberSection=section;
+ $("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";
+ show("profileLink",section==="vault");show("sellBackLink",section!=="vault");$("sellBackLink").textContent="My vault";
+ if(member.profile?.role==="admin"&&section==="vault")show("adminLink",true);else clearAdminRecords();
+ finishAccountLoading();status("");
+ if(section==="vault"){show("vaultMenu",true);return;}
+ if(section==="checkout"){show("checkoutPanel",true);await renderCheckout(member.profile?.id);return;}
+ if(section==="sell"){show("vaultPanel",true);show("myListingsPanel",false);show("submissionPanel",true);try{const r=await fetch("/api/catalog",{cache:"no-store"});const d=await r.json();if(Number.isInteger(d.fees?.seller_bps))sellerFeeBps=d.fees.seller_bps;sellerEstimate();}catch{}return;}
+ if(section==="listings"){show("vaultPanel",true);show("myListingsPanel",true);show("submissionPanel",false);const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));return;}
+ if(section==="orders"||section==="notifications"){renderMemberExtras(member);show("notificationsPanel",section==="notifications");show("ordersPanel",section==="orders");return;}
+ if(section==="offers"||section==="offer"){await refreshOffers(section==="offer");return;}
+ if(section==="concierge"){show("conciergePanel",true);await renderConcierge();return;}
 }
+window.addEventListener("popstate",()=>{if(!adminPage&&!profilePage&&!socialPage&&!sellingPage&&auth)run(refresh);});
 try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}finally{finishAccountLoading();}

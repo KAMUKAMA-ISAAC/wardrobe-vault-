@@ -250,3 +250,6 @@ html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
   .collection .shop-tools #bagCount,
   .collection .section-heading #count{display:none;}
 }
+
+.shop-actions .buy-now{flex-basis:100%;width:100%;order:-1;font-weight:600;min-height:50px}
+.saved-row a.button{display:inline-flex;min-height:44px;padding:9px 15px;margin:4px 5px 0 0;font-size:13px}

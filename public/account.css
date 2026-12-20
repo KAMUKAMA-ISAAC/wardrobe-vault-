@@ -321,3 +321,18 @@ html[data-theme="dark"] .profile-facts .profile-verification[data-verified="true
   #profileDetailsPanel .profile-summary>h2{font-size:26px}
   #profileDetailsPanel .profile-counts span{font-size:11px}
 }
+
+/* A focused workspace for every account destination. */
+.vault-menu,.checkout-panel{max-width:760px;margin-inline:auto}
+.vault-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vault-menu-grid .text-action{min-height:58px;text-align:center;font-size:15px;border-radius:10px;padding:12px}
+.checkout-summary{display:grid;gap:18px;margin-bottom:22px}
+.checkout-piece{display:flex;gap:18px;align-items:center;min-width:0}
+.checkout-piece img{width:100px;height:132px;object-fit:cover;border-radius:8px;flex:none}
+.checkout-piece h2{font-size:clamp(29px,5vw,42px);margin:0 0 8px;padding:0;border:0;text-align:left;overflow-wrap:anywhere}
+.checkout-summary dl{display:grid;margin:0;gap:0}.checkout-summary dl>div{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}.checkout-summary dd{margin:0;text-align:right;font-weight:600}.checkout-summary .checkout-total{font-size:19px;font-weight:700;color:var(--ink)}
+.checkout-summary .button{width:100%}.checkout-summary .button:disabled{opacity:.65;cursor:not-allowed}.checkout-summary .subtle{font-size:13px}
+#memberPanel[data-member-section="listings"] .account-columns,#memberPanel[data-member-section="sell"] .account-columns{grid-template-columns:1fr}
+#memberPanel[data-member-section="listings"] #myListingsPanel,#memberPanel[data-member-section="sell"] #submissionPanel{max-width:840px;width:100%;margin-inline:auto}
+#memberPanel[data-member-section] > #offersPanel,#memberPanel[data-member-section] > #conciergePanel,#memberPanel[data-member-section] > #notificationsPanel,#memberPanel[data-member-section] > #ordersPanel{max-width:840px;margin-inline:auto}
+@media(max-width:500px){.vault-menu-grid{gap:8px}.vault-menu-grid .text-action{font-size:13px;min-height:53px;padding:9px 6px}.checkout-piece img{width:82px;height:105px}.checkout-piece{gap:13px}}
