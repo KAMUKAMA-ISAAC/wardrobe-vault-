@@ -33,11 +33,10 @@
 @media(max-width:760px){.admin-submission-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.admin-submission-facts>div{padding:9px}.admin-submission-facts dd{font-size:13px}.admin-approval-box{padding:11px}.admin-decision-actions button{flex:1 1 100%}.admin-listing-card>.review-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:350px){.admin-submission-facts{grid-template-columns:1fr}.admin-listing-card>.review-gallery{grid-template-columns:1fr}}
 
-.account-loading .account-intro{display:block;margin-bottom:22px}.account-loading .account-editorial{display:none}.account-loading-card{max-width:560px;padding:26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);display:grid;gap:15px;margin-bottom:20px}.account-loading-card>div{height:48px;background:var(--surface-alt);border-radius:6px;position:relative;overflow:hidden}.account-loading-card>div:first-child{width:57%;height:24px}.account-loading-card>div:last-child{width:72%}.account-loading-card>div::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,var(--surface),transparent);opacity:.55;animation:wv-skeleton 1.25s ease-in-out infinite}
-@keyframes wv-skeleton{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.account-loading .account-intro{display:block;margin-bottom:22px}.account-loading .account-editorial{display:none}
 #authPanel:not([hidden]),#profilePanel:not([hidden]),#adminDenied:not([hidden]),#memberPanel:not([hidden]),#recoveryPanel:not([hidden]),#authForm:not([hidden]),#recoveryCodeForm:not([hidden]),#recoveryEmailForm:not([hidden]),#submitForm fieldset:not([hidden]),[data-admin-section]:not([hidden]){animation:wv-panel-in var(--motion-page) var(--motion-ease) both}
 #adminPanel[aria-busy="true"] .admin-content{cursor:progress}
-@media(prefers-reduced-motion:reduce){.account-loading-card>div::after{animation:none!important;display:none}}
+
 
 /* Compact, caption-free shortcuts and status spacing. */
 .admin-shortcut{min-height:64px;padding:15px 20px}.admin-overview-actions{margin-top:20px}.photo-upload p:empty,#sellerPhotoStatus:empty,#sellerEstimate:empty,#offerEstimate:empty,#cooldownStatus:empty{display:none}
@@ -371,3 +370,9 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
  .checkout-summary .checkout-total dd{font-size:20px}
 }
 @media(max-width:350px){.vault-menu-grid .text-action{font-size:11px;gap:5px;padding:8px 6px}.vault-menu-grid .text-action>.ui-icon{width:16px;height:16px}.checkout-summary .checkout-total dd{font-size:18px}}
+
+/* No blocking loading card or account connection caption. */
+.account-loading .account-intro:has(h1:empty){visibility:hidden}
+.account-main[aria-busy="true"]{animation:none}
+.account-main #memberPanel:not([hidden]),.account-main #authPanel:not([hidden]){animation:wv-panel-in 100ms var(--motion-ease) both}
+@media(prefers-reduced-motion:reduce){.account-main #memberPanel:not([hidden]),.account-main #authPanel:not([hidden]){animation:none}}

@@ -12,15 +12,29 @@ export default async function handler(req,res){
   const {subject}=await verifiedIdentity(req);
   if(req.method==="GET"){
    const profile=await profileFor(db(),subject);
-   const listings=await db().query(`SELECT l.id,l.status,${directApproval()} AS direct_approval,l.asking_price,l.size,l.condition,p.title,p.designer,p.category,l.measurements, (SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status, (SELECT count(*)::int FROM listing_images WHERE listing_id=l.id) AS photo_count,
+   const view=req.query?.view===undefined?"all":req.query.view;
+   if(!["all","identity","profile","listings","orders","notifications"].includes(view))throw new HttpError(400,"Invalid member view");
+   const listingsQuery=()=>db().query(`SELECT l.id,l.status,${directApproval()} AS direct_approval,l.asking_price,l.size,l.condition,p.title,p.designer,p.category,l.measurements, (SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status, (SELECT count(*)::int FROM listing_images WHERE listing_id=l.id) AS photo_count,
     a.id AS agreement_id,a.starts_at,a.expires_at,a.terms_text,a.seller_accepted_at,a.admin_approved_at
     FROM listings l JOIN pieces p ON p.id=l.piece_id LEFT JOIN LATERAL
     (SELECT id,starts_at,expires_at,terms_text,seller_accepted_at,admin_approved_at FROM agreements WHERE listing_id=l.id ORDER BY created_at DESC LIMIT 1) a ON true
     WHERE l.seller_id=$1 AND l.status<>'removed' AND l.archived_at IS NULL ORDER BY l.created_at DESC LIMIT 100`,[profile.id]);
-   await transaction(async c=>{await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[profile.id]);await c.query(`INSERT INTO notifications(profile_id,kind,payload) SELECT $1,'seller.new_piece',jsonb_build_object('listingId',l.id::text) FROM seller_follows f JOIN listings l ON l.seller_id=f.seller_id JOIN collection_drops d ON d.id=l.drop_id JOIN profiles s ON s.id=l.seller_id WHERE f.profile_id=$1 AND l.status='published' AND ${publishedReview()} AND d.starts_at<=now() AND f.created_at<=d.starts_at AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.profile_id=$1 AND n.kind='seller.new_piece' AND n.payload->>'listingId'=l.id::text)`,[profile.id]);});
-   const notifications=await db().query(`SELECT id,kind,created_at,read_at FROM notifications WHERE profile_id=$1 AND NOT (payload @> '{"deleted":true}'::jsonb) ORDER BY created_at DESC LIMIT 50`,[profile.id]);
-   const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.delivery_fee,o.created_at,o.reservation_expires_at,p.title,p.designer,p.category,l.size,l.condition, EXISTS(SELECT 1 FROM pieces rp WHERE rp.source_order_id=o.id) AS resold,CASE WHEN o.buyer_id=$1 THEN 'purchase' ELSE 'sale' END AS direction
+   const ordersQuery=()=>db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.delivery_fee,o.created_at,o.reservation_expires_at,p.title,p.designer,p.category,l.size,l.condition, EXISTS(SELECT 1 FROM pieces rp WHERE rp.source_order_id=o.id) AS resold,CASE WHEN o.buyer_id=$1 THEN 'purchase' ELSE 'sale' END AS direction
      FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[profile.id]);
+   const notificationsQuery=async(countOnly=false)=>{
+    await transaction(async c=>{await c.query("SELECT id FROM profiles WHERE id=$1 FOR UPDATE",[profile.id]);await c.query(`INSERT INTO notifications(profile_id,kind,payload) SELECT $1,'seller.new_piece',jsonb_build_object('listingId',l.id::text) FROM seller_follows f JOIN listings l ON l.seller_id=f.seller_id JOIN collection_drops d ON d.id=l.drop_id JOIN profiles s ON s.id=l.seller_id WHERE f.profile_id=$1 AND l.status='published' AND ${publishedReview()} AND d.starts_at<=now() AND f.created_at<=d.starts_at AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.profile_id=$1 AND n.kind='seller.new_piece' AND n.payload->>'listingId'=l.id::text)`,[profile.id]);});
+    return countOnly?db().query(`SELECT count(*)::int AS total FROM notifications WHERE profile_id=$1 AND read_at IS NULL AND NOT (payload @> '{"deleted":true}'::jsonb)`,[profile.id]):db().query(`SELECT id,kind,created_at,read_at FROM notifications WHERE profile_id=$1 AND NOT (payload @> '{"deleted":true}'::jsonb) ORDER BY created_at DESC LIMIT 50`,[profile.id]);
+   };
+   if(view==="identity")return res.status(200).json({profile});
+   if(view==="profile"){
+    const [listings,notifications]=await Promise.all([db().query("SELECT count(*)::int AS total FROM listings WHERE seller_id=$1 AND status<>'removed' AND archived_at IS NULL",[profile.id]),notificationsQuery(true)]);
+    return res.status(200).json({profile,listingCount:listings.rows[0].total,unreadCount:notifications.rows[0].total});
+   }
+   const [listings,notifications,orders]=await Promise.all([
+    ["all","listings"].includes(view)?listingsQuery():{rows:[]},
+    ["all","notifications"].includes(view)?notificationsQuery():{rows:[]},
+    ["all","orders"].includes(view)?ordersQuery():{rows:[]}
+   ]);
    return res.status(200).json({profile,listings:listings.rows,notifications:notifications.rows,orders:orders.rows});
   }
   const input=bodyObject(req);

@@ -259,7 +259,7 @@ async function renderCheckout(profileId){
 }
 
 let renderedUser=null;
-function finishAccountLoading(){document.body.classList.remove("account-loading");show("accountLoading",false);}
+function finishAccountLoading(){document.body.classList.remove("account-loading");document.querySelector(".account-main").removeAttribute("aria-busy");}
 function hideWorkspace(){delete $("memberPanel").dataset.memberSection;for(const id of ["vaultMenu","checkoutPanel","profilePanel","profileDetailsPanel","socialPanel","profileLink","vaultPanel","adminPanel","adminLink","adminDenied","offersPanel","ordersPanel","notificationsPanel","conciergePanel"])show(id,false);}
 let peopleOffset=0,peopleQuery="",peopleData=null;
 const personHref=id=>"/account.html?person="+encodeURIComponent(id);
@@ -304,9 +304,9 @@ async function refresh(){
  if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage||socialPage);
  let member;
- try{member=await request("/api/member");}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
+ try{const section=memberSection(location.search,location.hash,sellingPage),view=profilePage?"profile":adminPage||socialPage?"identity":["listings","orders","notifications"].includes(section)?section:"identity";member=await request("/api/member?view="+view);}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
  verifiedName($("memberIdentity"),member.profile?.display_name||user.name||user.email||"Signed in",Boolean(member.profile?.seller_verified_at));
- if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);const listingCount=(member.listings||[]).length;$("profileListings").textContent=listingCount>=100?"100+":String(listingCount);const unread=(member.notifications||[]).filter(n=>!n.read_at).length;$("profileUnread").textContent=unread>=50?"50+":String(unread);show("profileUnread",unread>0);$("profileFollowers").textContent="—";$("profileFollowing").textContent="—";status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
+ if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);const listingCount=Number(member.listingCount||0);$("profileListings").textContent=listingCount>=100?"100+":String(listingCount);const unread=Number(member.unreadCount||0);$("profileUnread").textContent=unread>=50?"50+":String(unread);show("profileUnread",unread>0);$("profileFollowers").textContent="—";$("profileFollowing").textContent="—";status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
  if(socialPage){hideWorkspace();show("socialPanel",true);finishAccountLoading();status("");await loadPeople();return;}
  if(adminPage){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
@@ -336,4 +336,4 @@ async function refresh(){
  if(section==="concierge"){show("conciergePanel",true);await renderConcierge();return;}
 }
 window.addEventListener("popstate",()=>{if(!adminPage&&!profilePage&&!socialPage&&!sellingPage&&auth)run(refresh);});
-try{const config=await fetch("/api/auth-config",{cache:"no-store"});if(!config.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}finally{finishAccountLoading();}
+try{const config=await (window.wvAuthConfigRequest||fetch("/api/auth-config",{cache:"no-store"}));delete window.wvAuthConfigRequest;if(!config?.ok)throw new Error("Account service is not open yet.");const {baseUrl,providers={},emailRecovery}=await config.json();auth=createAuthClient(baseUrl);recoveryAvailable=emailRecovery===true;googleAvailable=providers.google===true;appleAvailable=providers.apple===true;show("googleSignIn",googleAvailable);show("appleSignIn",appleAvailable);recoveryMode(false);await refresh();}catch(e){status(errorMessage(e));}finally{finishAccountLoading();}

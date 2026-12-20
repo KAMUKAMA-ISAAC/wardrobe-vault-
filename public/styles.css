@@ -72,10 +72,10 @@ html[data-theme="dark"]{--surface:#252120;--surface-alt:#372f2c;--accent:#582d3b
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Restrained motion, native navigation, no artificial delays. */
-:root{--motion-fast:150ms;--motion-page:220ms;--motion-ease:cubic-bezier(.2,.75,.25,1);scrollbar-gutter:stable}
+:root{--motion-fast:100ms;--motion-page:110ms;--motion-ease:cubic-bezier(.2,.75,.25,1);scrollbar-gutter:stable}
 main{animation:wv-page-in var(--motion-page) var(--motion-ease) both}
-@keyframes wv-fade-out{to{opacity:0}}@keyframes wv-page-in{from{opacity:.78}to{opacity:1}}
-@keyframes wv-panel-in{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes wv-fade-out{to{opacity:0}}@keyframes wv-page-in{from{opacity:.94}to{opacity:1}}
+@keyframes wv-panel-in{from{opacity:.94;transform:translateY(2px)}to{opacity:1;transform:none}}
 @keyframes wv-dialog-in{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes wv-progress{from{transform:translateX(-100%)}to{transform:translateX(330%)}}
 html::after{content:"";position:fixed;z-index:999;left:0;top:0;height:3px;width:31%;background:var(--wine);opacity:0;pointer-events:none;transform:translateX(-100%)}
