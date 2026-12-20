@@ -26,6 +26,7 @@ if(profilePage){
 }
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
+if(!adminPage&&!sellingPage&&!profilePage&&!socialPage){const section=memberSection(location.search,location.hash);$("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";}
 let auth,signUp=new URLSearchParams(location.search).get("signup")==="1",busy=false,recoveryEmail="",recoveryAvailable=false,googleAvailable=false,appleAvailable=false;
 function status(msg){$("accountStatus").textContent=msg;}
 function errorMessage(error){return typeof error?.message==="string"?error.message:"Please try again."}
@@ -317,6 +318,7 @@ async function refresh(){
   for(const row of document.querySelectorAll("#adminListings [data-listing-id]"))if(openIds.has(row.dataset.listingId))row.querySelector("details").open=true;
   switchAdminSection(activeAdminSection);applyAdminSearch();status("");return;
  }
+ if(!sellingPage&&pageParams.get("shop")==="private"){location.replace("/?view=private");return;}
  const section=memberSection(location.search,location.hash,sellingPage);
  hideWorkspace();$("memberPanel").dataset.memberSection=section;
  $("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";

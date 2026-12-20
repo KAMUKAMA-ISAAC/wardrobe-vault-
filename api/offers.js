@@ -21,7 +21,7 @@ export default async function handler(req,res){
      CASE WHEN l.seller_id=$1 THEN 'received' ELSE 'sent' END AS direction
      FROM offers o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id
      WHERE l.seller_id=$1 OR o.buyer_id=$1 ORDER BY o.created_at DESC LIMIT 100`,[actor.id]);
-   return res.status(200).json({offers:result.rows,enabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",checkoutEnabled:process.env.CHECKOUT_ENABLED==="true"});
+   return res.status(200).json({offers:result.rows,enabled:process.env.MARKETPLACE_OFFERS_ENABLED==="true",checkoutEnabled:false});
   }
   if(process.env.MARKETPLACE_OFFERS_ENABLED!=="true")throw new HttpError(503,"Offers are not open yet");
   const input=bodyObject(req);
@@ -44,17 +44,7 @@ export default async function handler(req,res){
     const listing=await lockListing(c,link.rows[0].listing_id);
     const row=await c.query("SELECT * FROM offers WHERE id=$1 FOR UPDATE",[offerId]);
     const offer=row.rows[0];const decision=offerDecision({offer,listing,sellerId:actor.id,decision:input.decision,now:new Date().toISOString()});
-    if(decision==="accepted"){
-     if(process.env.CHECKOUT_ENABLED!=="true")throw new HttpError(503,"Checkout is not open yet");
-     const buyer=await c.query("SELECT id FROM profiles WHERE id=$1 AND deactivated_at IS NULL FOR SHARE",[offer.buyer_id]);if(!buyer.rowCount)throw new HttpError(409,"The buyer account is no longer active.");
-     const r=await c.query(`INSERT INTO orders(listing_id,offer_id,buyer_id,seller_id,base_amount,buyer_fee,seller_fee,reservation_expires_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,LEAST(now()+interval '24 hours',COALESCE($8::timestamptz,now()+interval '24 hours'))) RETURNING id`,[listing.id,offer.id,offer.buyer_id,actor.id,offer.base_amount,offer.buyer_fee,offer.seller_fee,listing.expires_at]);
-     await c.query("UPDATE listings SET status='reserved' WHERE id=$1",[listing.id]);
-     await c.query("UPDATE offers SET status='rejected' WHERE listing_id=$1 AND id<>$2 AND status='pending'",[listing.id,offerId]);
-     await c.query("UPDATE offers SET status='accepted' WHERE id=$1",[offerId]);
-     await c.query("INSERT INTO notifications(profile_id,kind,payload) VALUES($1,'offer.accepted',jsonb_build_object('offerId',$2::text,'orderId',$3::text))",[offer.buyer_id,offerId,r.rows[0].id]);
-     return {id:offerId,status:decision,orderId:r.rows[0].id};
-    }
+    if(decision==="accepted")throw new HttpError(503,"Checkout is not open yet");
     await c.query("UPDATE offers SET status='rejected' WHERE id=$1",[offerId]);
     await c.query("INSERT INTO notifications(profile_id,kind,payload) VALUES($1,'offer.rejected',jsonb_build_object('offerId',$2::text))",[offer.buyer_id,offerId]);
     return {id:offerId,status:decision};

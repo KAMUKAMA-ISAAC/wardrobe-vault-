@@ -253,3 +253,23 @@ html[data-theme="dark"] .verification-tick{background:#a44e67;color:#fffaf2}
 
 .shop-actions .buy-now{flex-basis:100%;width:100%;order:-1;font-weight:600;min-height:50px}
 .saved-row a.button{display:inline-flex;min-height:44px;padding:9px 15px;margin:4px 5px 0 0;font-size:13px}
+
+/* Dedicated storefront destinations, with catalog controls excluded from other views. */
+main > [hidden],#sellerBack[hidden]{display:none!important}
+.focused-storefront{max-width:1000px;margin:0 auto;padding:clamp(26px,5vw,64px) clamp(18px,5vw,54px) 56px}
+.focused-back{margin-bottom:18px;min-height:44px;border-radius:9px}
+.focused-storefront h1{font-family:var(--heading-face,Georgia,serif);font-size:clamp(43px,6vw,72px);line-height:1.03;font-weight:400;letter-spacing:-.027em;margin:0 0 24px;overflow-wrap:anywhere;color:var(--title-color,var(--ink))}
+.focused-content{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:clamp(18px,3vw,32px);box-shadow:var(--shadow);min-width:0}
+.focused-content>p:first-child{margin-top:0}
+.focused-content .gallery-main{border-radius:10px}
+.focused-content .gallery-main .detail-img{max-height:620px}
+.focused-content .shop-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.focused-content .buy-now{grid-column:1/-1}
+.focused-content .saved-row>div{min-width:0;flex:1}
+.focused-content .saved-row h3{overflow-wrap:anywhere}
+.focused-content .saved-row .secondary-action{margin:5px 4px 0 0}
+.focused-content .saved-row:last-child{border-bottom:0}
+.focused-content .vault-unlock-form{max-width:440px}
+#collection .piece-view{display:block;text-decoration:none;color:var(--ink)}
+body[data-storefront-view="seller"] .shop-tools,body[data-storefront-view="seller"] .drop-list{display:none}
+@media(max-width:700px){.focused-storefront{padding:24px 16px 36px}.focused-storefront h1{font-size:clamp(36px,9.6vw,52px);margin-bottom:19px}.focused-content{padding:16px 14px}.focused-content .shop-actions{gap:7px}.focused-content .shop-actions>*{min-width:0;font-size:12px;padding:10px 7px}.focused-content .shop-actions .buy-now{font-size:15px}.focused-content .gallery-main .detail-img{max-height:460px}.focused-content .saved-row img{width:76px;height:106px}.focused-content .saved-row .secondary-action,.focused-content .saved-row .button{font-size:12px;padding:8px 10px}}
