@@ -49,7 +49,7 @@ async function sourceImage(file,kind){
  return nativeImage(blob);
 }
 function jpeg(c,quality){return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(new Error("Unable to optimize this photo.")),"image/jpeg",quality));}
-async function prepare(file){
+async function prepare(file,maxEdge=2400,maxBytes=maxOutput){
  if(!file||!file.size)throw new Error("Choose a non-empty photo.");
  if(file.size>maxInput)throw new Error("Choose a photo under 30 MB.");
  const kind=photoKind(new Uint8Array(await file.slice(0,128).arrayBuffer()));
@@ -58,12 +58,12 @@ async function prepare(file){
  try{src=await sourceImage(file,kind);}catch(e){throw new Error(e?.message?.includes("megapixels")?e.message:"This photo could not be decoded. Try exporting it as JPG or PNG.");}
  const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height;
  dimensions(w,h);
- let edge=2400;
+ let edge=maxEdge;
  for(let pass=0;pass<5;pass++){
   const scale=Math.min(1,edge/Math.max(w,h)),c=canvas(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))),ctx=c.getContext("2d",{alpha:false});
   if(!ctx)throw new Error("Unable to prepare photo on this device.");
   ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);
-  for(const quality of [.91,.82,.72,.62]){const out=await jpeg(c,quality);if(out.size<=maxOutput)return out;}
+  for(const quality of [.91,.82,.72,.62]){const out=await jpeg(c,quality);if(out.size<=maxBytes)return out;}
   edge=Math.floor(edge*.75);
  }
  throw new Error("This photo is too large to optimize. Try a smaller image.");
@@ -72,3 +72,6 @@ const cache=new WeakMap();
 export function preparePhoto(file){if(!file)return Promise.resolve(null);let p=cache.get(file);if(!p){p=prepare(file);cache.set(file,p);p.catch(()=>cache.delete(file));}return p;}
 export async function photoDataUrl(file){const blob=await preparePhoto(file);if(!blob)return null;return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error("Could not read the optimized photo."));r.readAsDataURL(blob);});}
 export async function encodePhoto(file){const data=await photoDataUrl(file);return data?data.split(",")[1]:null;}
+
+// Avatars need a much smaller optimized payload than full listing photographs.
+export async function encodeAvatarPhoto(file){const blob=await prepare(file,768,400_000);return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("Could not read your profile photo."));reader.readAsDataURL(blob);});}

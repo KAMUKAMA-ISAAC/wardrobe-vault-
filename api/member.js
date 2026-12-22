@@ -56,7 +56,8 @@ export default async function handler(req,res){
     });
    }catch(error){if(uploadedKey)await removePhoto(uploadedKey).catch(()=>{});throw error;}
    if(oldKey&&oldKey!==uploadedKey)await removePhoto(oldKey).catch(()=>{});
-   return res.status(200).json({ok:true});
+   res.setHeader("Cache-Control","no-store");
+   return res.status(200).json({ok:true,avatarKey:uploadedKey});
   }
   if(input.action==="read_notifications"){
    const profile=await profileFor(db(),subject);await db().query("UPDATE notifications SET read_at=now() WHERE profile_id=$1 AND read_at IS NULL",[profile.id]);return res.status(200).json({ok:true});

@@ -4,7 +4,7 @@ import {verifiedName} from "../../public/verification.mjs";
 import {uiIcon} from "../../public/ui-icons.mjs";
 import { createAuthClient } from "@neon/auth";
 import {adminSection,isAdminRoute,recordMatches} from "./admin-navigation.mjs";
-import {photoAccept,preparePhoto,photoDataUrl,encodePhoto as encodeFile} from "./photo-upload.mjs";
+import {photoAccept,preparePhoto,photoDataUrl,encodeAvatarPhoto,encodePhoto as encodeFile} from "./photo-upload.mjs";
 import { decorateFilePicker,mountFilePickers } from "./file-picker.mjs";
 import {profileView} from "./profile-view.mjs";
 import {memberSection,memberTitle} from "./member-section.mjs";
@@ -134,10 +134,24 @@ $("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.curr
 });});
 $("signOut").addEventListener("click",()=>run(async()=>{await request("/api/vault",{action:"lock"}).catch(()=>{});const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your details are saved.");});});
-$("profilePhotoPlus").addEventListener("click",()=>{$("profilePhotoForm").elements.photo.click();});
-$("profilePhotoForm").elements.photo.addEventListener("change",e=>{if(e.currentTarget.files?.length)$("profilePhotoForm").requestSubmit();});
-$("profilePhotoForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,file=form.elements.photo.files?.[0];$("profilePhotoStatus").textContent="Uploading photo…";run(async()=>{try{const photo=await encodeFile(file);if(!photo)throw new Error("Choose a profile photo.");await request("/api/member",{action:"profile_photo",photo});form.reset();await refresh();$("profilePhotoStatus").textContent="Profile photo saved.";}catch(error){form.reset();$("profilePhotoStatus").textContent=errorMessage(error);}});});
-$("removeProfilePhoto").addEventListener("click",()=>run(async()=>{if(!window.confirm("Remove your profile photo?"))return;try{await request("/api/member",{action:"profile_photo_remove"});$("profilePhotoForm").reset();await refresh();$("profilePhotoStatus").textContent="Profile photo removed.";}catch(error){$("profilePhotoStatus").textContent=errorMessage(error);}}));
+const avatarForm=$("profilePhotoForm"),avatarInput=avatarForm.elements.photo;
+$("profilePhotoPlus").addEventListener("click",()=>{if(!busy){avatarInput.value="";avatarInput.click();}});
+avatarInput.addEventListener("change",e=>{const file=e.currentTarget.files?.[0];if(file)saveProfileAvatar(file);});
+avatarForm.addEventListener("submit",e=>{e.preventDefault();const file=avatarInput.files?.[0];if(file)saveProfileAvatar(file);});
+function saveProfileAvatar(file){
+ if(busy)return;
+ const feedback=$("profilePhotoStatus");
+ feedback.textContent="Uploading photo…";
+ run(async()=>{try{
+  const photo=await encodeAvatarPhoto(file);
+  const result=await request("/api/member",{action:"profile_photo",photo});
+  if(!result.avatarKey)throw new Error("The photo was not confirmed. Please try again.");
+  await paintAvatar($("profileAvatar"),$("profileDisplayName").textContent,result.avatarKey,{eager:true,confirm:true});
+  show("removeProfilePhoto",true);
+  feedback.textContent="Profile photo saved.";
+ }catch(error){feedback.textContent=errorMessage(error);}finally{avatarForm.reset();}});
+}
+$("removeProfilePhoto").addEventListener("click",()=>run(async()=>{if(!window.confirm("Remove your profile photo?"))return;try{await request("/api/member",{action:"profile_photo_remove"});avatarForm.reset();paintAvatar($("profileAvatar"),$("profileDisplayName").textContent,null);show("removeProfilePhoto",false);$("profilePhotoStatus").textContent="Profile photo removed.";}catch(error){$("profilePhotoStatus").textContent=errorMessage(error);}}));
 $("editProfileForm").addEventListener("submit",e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("displayName")||"");$("profileFeedback").textContent="";run(async()=>{try{await request("/api/member",{action:"profile",displayName:name});await refresh();$("profileFeedback").textContent="Settings saved.";}catch(error){$("profileFeedback").textContent=errorMessage(error);}});});
 
 let sellerStep=0,sellerFeeBps=null,adminDrops=[];
@@ -374,10 +388,20 @@ const personHref=id=>"/account.html?person="+encodeURIComponent(id);
 const peopleHref=(list,id="")=>"/account.html?people="+list+(id?"&person="+encodeURIComponent(id):"");
 function personLink(label,href,cls="text-action"){const a=el("a",label,cls);a.href=href;return a;}
 function personInitials(name){return String(name||"Member").trim().split(/\s+/u).slice(0,2).map(x=>Array.from(x)[0]?.toLocaleUpperCase()||"").join("")||"WV";}
-function paintAvatar(node,name,key){
- const initials=personInitials(name);node.textContent=initials;
- if(typeof key!=="string"||!/^uploaded\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key))return;
- const img=el("img");img.alt="";img.decoding="async";img.loading="lazy";img.addEventListener("error",()=>{if(node.contains(img))node.textContent=initials;},{once:true});img.src="/api/photo?avatar=1&id="+encodeURIComponent(key.slice(9));node.replaceChildren(img);
+function paintAvatar(node,name,key,{eager=false,confirm=false}={}){
+ const initials=personInitials(name);
+ if(typeof key!=="string"||!/^uploaded\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)){node.textContent=initials;return Promise.resolve();}
+ const img=el("img");img.alt="";img.decoding="async";img.loading=eager?"eager":"lazy";const src="/api/photo?avatar=1&id="+encodeURIComponent(key.slice(9));
+ if(confirm){
+  // Keep the old image until the new server-backed image has actually loaded.
+  return new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(new Error("Photo saved, but it could not be loaded. Refresh to see it.")),15000);
+   img.addEventListener("load",()=>{clearTimeout(timeout);node.replaceChildren(img);resolve();},{once:true});
+   img.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("Photo saved, but it could not be displayed. Refresh to try again."));},{once:true});
+   img.src=src;
+  });
+ }
+ node.textContent=initials;img.addEventListener("error",()=>{if(node.contains(img))node.textContent=initials;},{once:true});img.src=src;node.replaceChildren(img);return Promise.resolve();
 }
 function followControl(person,selfId){
  if(person.id===selfId)return el("span","You","profile-role");
@@ -404,7 +428,7 @@ $("peopleSearchForm").addEventListener("submit",e=>{e.preventDefault();peopleQue
 $("peopleMore").addEventListener("click",()=>run(()=>loadPeople(true)));
 function renderProfile(user,profile){
  const view=profileView(user,profile);
- paintAvatar($("profileAvatar"),view.name,profile?.avatar_key);show("removeProfilePhoto",Boolean(profile?.avatar_key));verifiedName($("profileDisplayName"),view.name,view.sellerVerified);$("profileRole").textContent=view.role;
+ paintAvatar($("profileAvatar"),view.name,profile?.avatar_key,{eager:true});show("removeProfilePhoto",Boolean(profile?.avatar_key));verifiedName($("profileDisplayName"),view.name,view.sellerVerified);$("profileRole").textContent=view.role;
  $("profileEmail").textContent=view.email;$("profileEmailStatus").textContent=view.emailStatus;show("profileEmailStatus",Boolean(view.emailStatus));$("profileEmailStatus").dataset.verified=String(view.emailVerified);
  $("profileJoined").textContent=view.joined?date(view.joined):"—";$("profileSellerStatus").textContent=view.sellerStatus;$("profileSellerStatus").dataset.verified=String(view.sellerVerified);
  $("editProfileForm").elements.displayName.value=view.name;

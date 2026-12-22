@@ -23,6 +23,7 @@ export default async function handler(req,res){
   if(!result.rowCount)throw new HttpError(404,"Photo not found");
   const {bytes,contentType}=await readPhoto(key);
   res.setHeader("Content-Type",contentType);
+  if(req.query.avatar==="1")res.setHeader("Cache-Control","private, no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'none'; sandbox");
   return res.status(200).send(bytes);
