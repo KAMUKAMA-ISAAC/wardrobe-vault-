@@ -401,6 +401,19 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 /* Only Settings retains the account bar on mobile; desktop is unchanged. */
 @media(max-width:760px){
  body:not(.settings-page) #memberPanel .member-bar{display:none}
- .vault-menu-grid #adminLink{grid-column:1/-1;justify-content:center;text-align:center;background:var(--accent);color:var(--on-accent);border-color:var(--accent);min-height:52px}
- .vault-menu-grid #adminLink:hover,.vault-menu-grid #adminLink:focus-visible{background:var(--control-active);color:var(--on-accent);border-color:var(--control-active)}
+
+}
+
+/* Authorized administration entry belongs to the account header. */
+.header-actions #adminLink{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:46px;padding:10px 15px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-size:13px;white-space:nowrap}
+.header-actions #adminLink:hover,.header-actions #adminLink:focus-visible{background:var(--control-active);border-color:var(--control-active);color:var(--on-accent)}
+@media(min-width:761px){.nav:has(#adminLink:not([hidden])){grid-template-columns:minmax(150px,1fr) auto minmax(240px,1fr)}.nav:has(#adminLink:not([hidden])) .header-actions{flex-wrap:wrap}}
+@media(max-width:760px){
+ .nav:has(#adminLink:not([hidden])){grid-template-columns:minmax(0,1fr);gap:10px}
+ .nav:has(#adminLink:not([hidden])) .wordmark{justify-self:center}
+ .nav:has(#adminLink:not([hidden])) .navlinks{display:none}
+ .nav:has(#adminLink:not([hidden])) .header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;grid-row:2;width:100%;gap:8px}
+ .nav:has(#adminLink:not([hidden])) .header-actions>*{width:100%;min-width:0}
+ .nav:has(#adminLink:not([hidden])) .header-actions #adminLink{grid-column:1/-1;min-height:46px}
+ .nav:has(#adminLink:not([hidden])) .header-actions:not(:has(.install-app-button:not([hidden]))) #adminLink{grid-column:auto}
 }

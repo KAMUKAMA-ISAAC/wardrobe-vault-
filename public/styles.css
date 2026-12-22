@@ -393,7 +393,7 @@ html[data-theme="dark"] .shop-empty>.ui-icon,html[data-theme="dark"] .product-pe
 html[data-storefront-view]:not([data-storefront-view="home"]) main>.hero,
 html[data-storefront-view]:not([data-storefront-view="home"]) main>.concierge-section,
 html[data-storefront-view]:not([data-storefront-view="home"]) main>#sell,
-html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefront-view="seller"]) main>#collection{display:none!important}
+html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefront-view="seller"]):not([data-storefront-view="collection"]) main>#collection{display:none!important}
 .collection .catalog-status:not(:empty){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:24px 0;min-height:0}
 .collection .catalog-status .secondary-action{min-height:44px}
 @media(max-width:700px){.collection .catalog-status:not(:empty){flex-direction:column;gap:10px;text-align:center}.collection .catalog-status .secondary-action{min-width:130px}}
@@ -434,3 +434,17 @@ html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefro
 /* Minimal brand footer, consistent across all device sizes. */
 footer.brand-footer{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:0;padding-block:clamp(24px,3vw,40px)}
 footer.brand-footer>.footer-name{flex:0 0 auto;justify-content:center}
+
+/* A curated four-piece home preview, separate from the full collection gallery. */
+.collection-gallery-action{display:grid;justify-items:center;gap:10px;margin:clamp(24px,4vw,40px) auto 4px}
+.collection-gallery-action .button,.collection-gallery-action .secondary-action{min-height:49px;min-width:min(100%,260px);justify-content:center;padding:12px 24px}
+.collection-gallery-action p{font-size:13px;color:var(--wine);margin:0}
+html[data-storefront-view]:not([data-storefront-view="home"]) #entireCollection{display:none!important}
+html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefront-view="collection"]) .collection-gallery-action{display:none}
+.collection-gallery-action:has(>a[hidden]):has(>button[hidden]):has(>p[hidden]){display:none}
+html[data-storefront-view="home"] .collection .pieces{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-storefront-view="collection"] .collection{border-top:0;min-height:55vh}
+html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1050px){html[data-storefront-view="home"] .collection .pieces{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-gallery-action .button,.collection-gallery-action .secondary-action{width:100%}}
+@media(max-width:350px){html[data-storefront-view="home"] .collection .pieces,html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:1fr}}

@@ -29,9 +29,9 @@ if(profilePage){
  placeControls();compactProfile.addEventListener("change",placeControls);
 }
 // The account controls belong to Settings on mobile. Keep the role-gated
-// Administration entry reachable from the mobile vault menu instead of the hidden bar.
+// Administration entry in the header instead of the hidden bar.
 const compactAccountControls=matchMedia("(max-width: 760px)");
-const placeAdminEntry=()=>{const entry=$("adminLink");if(compactAccountControls.matches)$("vaultMenu").querySelector(".vault-menu-grid").append(entry);else $("themeButton").after(entry);};
+const placeAdminEntry=()=>{const entry=$("adminLink");if(adminPage||compactAccountControls.matches)document.querySelector(".header-actions").append(entry);else $("themeButton").after(entry);};
 placeAdminEntry();compactAccountControls.addEventListener("change",placeAdminEntry);
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
@@ -387,7 +387,7 @@ async function refresh(){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
   const openIds=new Set([...document.querySelectorAll("#adminListings details[open]")].map(n=>n.closest("[data-listing-id]")?.dataset.listingId));
   let r;$("adminPanel").setAttribute("aria-busy","true");try{r=await request("/api/admin");}catch(e){if([401,403,409].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}finally{$("adminPanel").removeAttribute("aria-busy");}
-  show("adminDenied",false);show("profilePanel",false);finishAccountLoading();show("adminPanel",true);renderAdminExtras(r);
+  show("adminDenied",false);show("profilePanel",false);show("adminLink",true);finishAccountLoading();show("adminPanel",true);renderAdminExtras(r);
   if(r.fees){$("feesForm").elements.buyer.value=r.fees.buyer_bps/100;$("feesForm").elements.seller.value=r.fees.seller_bps/100;}
   $("adminOrders").replaceChildren(...(r.orders.length?r.orders.map(o=>orderCard(o,true)):[el("p","No orders yet.","subtle")]));
   $("adminAudit").replaceChildren(...(r.audit.length?r.audit.map(a=>{const row=el("article",undefined,"admin-audit-row");const details=el("p",undefined,"subtle");details.append(verifiedName(el("span"),a.display_name||"System",Boolean(a.seller_verified_at))," · "+date(a.created_at));row.append(el("strong",a.action.replaceAll("_"," ")),details);return row;}):[el("p","No activity yet.","subtle")]));

@@ -6,11 +6,11 @@
 <title>Wardrobe Vault — The art of rewearing</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><script>try{document.documentElement.dataset.theme=localStorage.getItem("wv:theme")==="dark"?"dark":"light"}catch{}</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><script>
 const wvRouteParams=new URLSearchParams(location.search);
-const wvEarlyView=wvRouteParams.has("piece")?"piece":wvRouteParams.get("saved")==="wishlist"?"saved":wvRouteParams.get("saved")==="bag"?"bag":["recent","private"].includes(wvRouteParams.get("view"))?wvRouteParams.get("view"):wvRouteParams.has("seller")?"seller":"home";
+const wvEarlyView=wvRouteParams.has("piece")?"piece":wvRouteParams.get("saved")==="wishlist"?"saved":wvRouteParams.get("saved")==="bag"?"bag":["recent","private","collection"].includes(wvRouteParams.get("view"))?wvRouteParams.get("view"):wvRouteParams.has("seller")?"seller":"home";
 document.documentElement.dataset.storefrontView=wvEarlyView;
-if(!location.search){window.wvPublicCatalogPath="/api/catalog";window.wvPublicCatalogRequest=fetch("/api/catalog",{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
+if(!location.search||wvEarlyView==="collection"){window.wvPublicCatalogPath="/api/catalog";window.wvPublicCatalogRequest=fetch("/api/catalog",{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
 else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.get(wvEarlyView);const q=new URLSearchParams();if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||""))q.set(wvEarlyView==="piece"?"listingId":"sellerId",id);else q.set("listingIds","");window.wvPublicCatalogPath="/api/catalog?"+q;window.wvPublicCatalogRequest=fetch(window.wvPublicCatalogPath,{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
-</script><link rel="modulepreload" href="/app.js?v=collection-edit1"><link rel="stylesheet" href="/styles.css?v=footer1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+</script><link rel="modulepreload" href="/app.js?v=gallery1"><link rel="stylesheet" href="/styles.css?v=gallery1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
@@ -36,14 +36,14 @@ else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.ge
 </figure>
 </section>
 <section id="collection" class="section collection">
-<a id="sellerBack" class="secondary-action focused-back" href="/#collection" hidden>All pieces</a>
+<a id="sellerBack" class="secondary-action focused-back" href="/?view=collection" hidden>All pieces</a><a id="galleryBack" class="secondary-action focused-back" href="/#collection" hidden>Back to home</a>
 <div class="section-heading"><h2>The collection</h2><span class="thin-label" id="count" aria-live="polite"></span></div>
 <div class="shop-tools" aria-label="Your shopping tools"><button type="button" id="savedButton">Saved <span id="savedCount"></span></button><button type="button" id="bagButton">Bag <span id="bagCount"></span></button><button type="button" id="followingButton">Following</button><button type="button" id="recentButton">Recently viewed</button><button type="button" id="privateButton">Private Vault</button><button type="button" id="themeButton" aria-pressed="false">Dark mode</button></div><div class="filters" role="group" aria-label="Collection filters">
 <label class="search-wrap"><span class="filter-label">Search</span><span class="collection-search-field"><input id="search" type="search" placeholder="Pieces, designers or sellers"></span></label>
 <label class="sort">Collection <select id="category"><option value="">All pieces</option><option>Evening wear</option><option>Clothing</option><option>Handbags</option><option>Shoes</option><option>Accessories</option><option>Other</option></select></label><label class="sort">Sort by <select id="sort"><option value="recent">Latest arrivals</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
 </div>
 <div id="dropList" class="drop-list" hidden></div><div id="catalogStatus" class="catalog-status" role="status" aria-busy="true"></div>
-<div id="items" class="pieces" aria-live="polite"></div>
+<div id="items" class="pieces" aria-live="polite"></div><div class="collection-gallery-action"><a id="entireCollection" class="button" href="/?view=collection">View entire collection</a><button id="galleryMore" class="secondary-action" type="button" hidden>Load more pieces</button><p id="galleryFeedback" role="status" hidden></p></div>
 </section>
 <section class="concierge-section"><div><h2>The Wishlist Concierge</h2></div><a class="button" href="/account.html?section=concierge">Request a piece</a></section>
 <section id="sell" class="sell">
@@ -58,6 +58,6 @@ else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.ge
 <footer class="brand-footer"><a class="wordmark footer-name" href="/" aria-label="Wardrobe Vault home"><img class="brand-symbol" src="/brand-mark.svg" alt="" width="64" height="64"><span class="brand-type"><span class="brand-primary">Wardrobe</span><span class="brand-secondary">VAULT</span></span></a></footer>
 <nav class="mobile-tabs" aria-label="App navigation"><a href="/" data-app-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Home</span></a><a href="/sell" data-app-tab="sell"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h11l6 6-10 10L4 14zm5 3h.01"/></svg><span>Sell</span></a><a href="/account.html" data-app-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16m-11 4h6m-3 0v3"/></svg><span>Vault</span></a><a href="/account.html?profile=1" data-app-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M10.2 3h3.6l.5 2.5a7 7 0 0 1 1.8 1l2.5-.8 1.8 3.1-2 1.7a7 7 0 0 1 0 2.1l2 1.7-1.8 3.1-2.5-.8a7 7 0 0 1-1.8 1l-.5 2.5h-3.6l-.5-2.5a7 7 0 0 1-1.8-1l-2.5.8-1.8-3.1 2-1.7a7 7 0 0 1 0-2.1l-2-1.7 1.8-3.1 2.5.8a7 7 0 0 1 1.8-1z"/><circle cx="12" cy="12" r="2.7"/></svg><span>Settings</span></a></nav>
 <dialog id="detailsDialog" aria-labelledby="dialogTitle"><div class="dialog-inner"><button class="close" id="closeDialog" aria-label="Close">×</button><h2 id="dialogTitle"></h2><div id="dialogBody"></div></div></dialog>
-<dialog id="installDialog" class="install-dialog" aria-labelledby="installTitle"><div class="dialog-inner"><h2 id="installTitle">Install Wardrobe Vault</h2><ol id="installSteps"></ol><button type="button" id="installDone" class="button">Close</button></div></dialog><script type="module" src="/app.js?v=collection-edit1"></script><script type="module" src="/shell.js?v=nav-four1"></script>
+<dialog id="installDialog" class="install-dialog" aria-labelledby="installTitle"><div class="dialog-inner"><h2 id="installTitle">Install Wardrobe Vault</h2><ol id="installSteps"></ol><button type="button" id="installDone" class="button">Close</button></div></dialog><script type="module" src="/app.js?v=gallery1"></script><script type="module" src="/shell.js?v=nav-four1"></script>
 </body>
 </html>
