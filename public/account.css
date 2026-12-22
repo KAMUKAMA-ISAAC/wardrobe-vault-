@@ -384,3 +384,16 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 #verification-actions,.verification-actions{display:grid;gap:10px}
 .verification-actions button{width:100%;min-height:46px}
 @media(max-width:700px){#verificationPanel{gap:14px}#verificationForm input[name="otp"]{font-size:24px}}
+
+/* Clear password and recovery row, without a second button beside the input. */
+#authForm{gap:17px}
+#authForm .auth-password{display:grid;gap:4px}
+#authForm .password-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px}
+#authForm .password-label-row label{margin:0}
+#authForm .password-label-row .recovery-link{min-height:44px;padding:5px 0;border:0;background:transparent;box-shadow:none;color:var(--wine);font-size:13px;font-weight:600;text-align:right;white-space:nowrap}
+#authForm .password-label-row .recovery-link:hover{background:transparent;color:var(--wine);text-decoration:underline;text-underline-offset:3px}
+.account-panel .password-field.password-with-eye>input:not([type=checkbox]):not([type=radio]){padding-inline-end:54px}
+#authForm .auth-password+ #cooldownStatus{margin:0}
+#authPanel #switchAuth{margin-top:16px}
+#authPanel .social-options{margin-top:20px;gap:12px}
+@media(max-width:700px){#authForm{gap:15px}#authForm .password-label-row{gap:8px}#authForm .password-label-row .recovery-link{font-size:12px}#authPanel .social-options{gap:9px}}

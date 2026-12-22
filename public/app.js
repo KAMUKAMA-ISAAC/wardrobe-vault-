@@ -1,4 +1,5 @@
 import {fetchPublicCatalog} from "./catalog-request.mjs?v=1";
+import {mountPasswordVisibility} from "./password-visibility.mjs?v=1";
 import {verifiedName} from "./verification.mjs";
 import {uiIcon} from "./ui-icons.mjs?v=refined1";
 import {storefrontDestination,storefrontHref,pieceHref,listingIds,validListingId} from "./storefront-route.mjs?v=1";
@@ -78,7 +79,7 @@ async function openVault(){
  if(!vault.granted){openDialog("The Private Vault",[make("p","Private access required."),link("My account","/account.html")]);return;}
  if(!vault.configured){openDialog("The Private Vault",[make("p","Private Vault is not open yet.")]);return;}
  if(privateAccess){await reloadVaultCatalog();if(privateAccess){const items=catalog.filter(i=>i.earlyAccess);openDialog("The Private Vault",[...items.map(i=>button(i.title+" · "+price(i.price),()=>showPiece(i))),...(items.length?[]:[make("p","No early-access pieces.")]),button("Lock vault",async()=>{await vaultRequest({action:"lock"});hidePrivatePieces(true);})]);return;}}
- const form=make("form",undefined,"vault-unlock-form"),label=make("label","PIN or passphrase"),input=make("input"),submit=make("button","Unlock Private Vault","button"),note=make("p",undefined,"dialog-status");input.type="password";input.autocomplete="current-password";input.required=true;input.maxLength=128;submit.type="submit";note.setAttribute("role","status");label.append(input);form.append(label,submit,note);
+ const form=make("form",undefined,"vault-unlock-form"),label=make("label","PIN or passphrase"),input=make("input"),submit=make("button","Unlock Private Vault","button"),note=make("p",undefined,"dialog-status");input.type="password";input.dataset.secretLabel="PIN or passphrase";input.autocomplete="current-password";input.required=true;input.maxLength=128;submit.type="submit";note.setAttribute("role","status");label.append(input);form.append(label,submit,note);mountPasswordVisibility(form);
  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;note.textContent="";try{await vaultRequest({action:"unlock",passphrase:input.value});input.value="";await openVault();}catch(error){input.value="";note.textContent=error.message||"Unable to unlock.";}finally{submit.disabled=false;}});openDialog("The Private Vault",[form]);
 }
 $("privateButton").addEventListener("click",()=>location.assign(storefrontHref("private")));window.addEventListener("pagehide",()=>{if(privateAccess)hidePrivatePieces(true);});document.addEventListener("visibilitychange",()=>{if(!document.hidden&&privateAccess&&Date.parse(vault.expiresAt)<=Date.now())hidePrivatePieces(true);});

@@ -1,3 +1,4 @@
+import {mountPasswordVisibility,concealPasswords} from "../../public/password-visibility.mjs";
 import {verifiedName} from "../../public/verification.mjs";
 import {uiIcon} from "../../public/ui-icons.mjs";
 import { createAuthClient } from "@neon/auth";
@@ -10,6 +11,7 @@ import { nextFailure,remainingSeconds } from "../domain/signin-cooldown.mjs";
 const $=id=>document.getElementById(id), show=(id,on)=>{$(id).hidden=!on;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 mountFilePickers();
+mountPasswordVisibility(document);
 for(const anchor of document.querySelectorAll("[data-hub-icon]")){const label=el("span");while(anchor.firstChild)label.append(anchor.firstChild);anchor.append(uiIcon(anchor.dataset.hubIcon),label);}
 const sellingPage=/^\/sell(?:\.html)?\/?$/.test(location.pathname);
 const adminPage=isAdminRoute(location.pathname,location.hash);
@@ -21,7 +23,7 @@ const socialList=["discover","followers","following"].includes(pageParams.get("p
 const personOnly=Boolean(personId)&&!pageParams.has("people");
 if(socialPage){const title=personOnly?"Member profile":socialList==="followers"?"Followers":socialList==="following"?"Following":"Discover people";document.title=title+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=title;$("sellBackLink").textContent="My vault";}
 if(profilePage){
- document.title="Profile — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Profile";$("sellBackLink").textContent="My vault";
+ document.title="Settings — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Settings";$("sellBackLink").textContent="My vault";
  const compactProfile=matchMedia("(max-width: 760px)"), memberPanel=$("memberPanel"), controls=memberPanel.querySelector(".member-bar"), profilePanel=$("profileDetailsPanel");
  const placeControls=()=>{if(compactProfile.matches)profilePanel.after(controls);else memberPanel.prepend(controls);};
  placeControls();compactProfile.addEventListener("change",placeControls);
@@ -40,8 +42,9 @@ async function request(path,data){
  return body;
 }
 async function run(action){if(busy)return;busy=true;const buttons=[...document.querySelectorAll("button")].filter(b=>!b.disabled);for(const b of buttons)b.disabled=true;document.documentElement.setAttribute("data-action-pending","");try{await action();}catch(e){status(errorMessage(e));}finally{busy=false;for(const b of buttons)if(b.isConnected)b.disabled=false;document.documentElement.removeAttribute("data-action-pending");updateCooldown();updateVerificationCooldown();}}
-function authMode(){$("cooldownStatus").textContent="";$("authSubmit").disabled=busy;show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
+function authMode(){concealPasswords($("authForm"));$("cooldownStatus").textContent="";$("authSubmit").disabled=busy;show("forgotPassword",!signUp&&recoveryAvailable);show("nameLabel",signUp);$("nameLabel").querySelector("input").required=signUp;$("authTitle").textContent=signUp?"Create an account":"Sign in";$("authSubmit").textContent=signUp?"Create account":"Sign in";$("switchAuth").textContent=signUp?"Sign in":"Create an account";$("authForm").elements.password.autocomplete=signUp?"new-password":"current-password";}
 function recoveryMode(on){
+ concealPasswords($("authPanel"));
  verificationEmail="";verificationFromSession=false;show("verificationPanel",false);$("verificationForm").reset();
  show("authForm",!on);show("switchAuth",!on);show("socialOptions",!on&&(googleAvailable||appleAvailable));show("recoveryPanel",on);
  if(on){$("authTitle").textContent="Reset your password";show("recoveryEmailForm",true);show("recoveryCodeForm",false);$("recoveryEmailForm").elements.email.value=$("authForm").elements.email.value;recoveryEmail="";$("recoveryCodeForm").reset();}
@@ -52,6 +55,7 @@ function updateVerificationCooldown(){
  const resend=$("resendVerification");resend.disabled=busy||remaining>0;resend.textContent=remaining?"Resend code in "+remaining+"s":"Resend code";
 }
 function verificationMode(email,{fromSession=false,codeSent=false}={}){
+ concealPasswords($("authPanel"));
  verificationEmail=email.trim();verificationFromSession=fromSession;verificationResendAt=codeSent?Date.now()+60000:0;
  show("authPanel",true);show("memberPanel",false);show("authForm",false);show("switchAuth",false);show("socialOptions",false);show("recoveryPanel",false);show("verificationPanel",true);
  $("authTitle").textContent="Verify your email";$("verificationAddress").textContent=verificationEmail;$("verificationForm").reset();updateVerificationCooldown();
@@ -78,7 +82,6 @@ $("verificationForm").addEventListener("submit",event=>{event.preventDefault();r
  await refresh();if(!verificationEmail&&$("memberPanel").hidden)status("Email verified. Sign in to continue.");
 });});
 setInterval(updateVerificationCooldown,1000);
-$("togglePassword").addEventListener("click",()=>{const input=$("passwordInput"),visible=input.type==="password";input.type=visible?"text":"password";$("togglePassword").textContent=visible?"Hide":"Show";$("togglePassword").setAttribute("aria-label",visible?"Hide password":"Show password");$("togglePassword").setAttribute("aria-pressed",String(visible));});
 $("forgotPassword").addEventListener("click",()=>{if(recoveryAvailable){recoveryMode(true);status("");}});
 $("backToSignIn").addEventListener("click",()=>{recoveryMode(false);status("");});
 async function sendRecovery(email){const r=await auth.forgetPassword.emailOtp({email});if(r.error)throw new Error("Unable to request a code right now. Please try again later.");recoveryEmail=email;show("recoveryEmailForm",false);show("recoveryCodeForm",true);status("If the address is registered, a verification code will be sent. Check your inbox.");}
@@ -111,8 +114,8 @@ $("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.curr
  await refresh();
 });});
 $("signOut").addEventListener("click",()=>run(async()=>{await request("/api/vault",{action:"lock"}).catch(()=>{});const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
-$("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your profile is saved.");});});
-$("editProfileForm").addEventListener("submit",e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("displayName")||"");$("profileFeedback").textContent="";run(async()=>{try{await request("/api/member",{action:"profile",displayName:name});await refresh();$("profileFeedback").textContent="Profile saved.";}catch(error){$("profileFeedback").textContent=errorMessage(error);}});});
+$("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your details are saved.");});});
+$("editProfileForm").addEventListener("submit",e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("displayName")||"");$("profileFeedback").textContent="";run(async()=>{try{await request("/api/member",{action:"profile",displayName:name});await refresh();$("profileFeedback").textContent="Settings saved.";}catch(error){$("profileFeedback").textContent=errorMessage(error);}});});
 
 let sellerStep=0,sellerFeeBps=null,adminDrops=[];
 const submitForm=$("submitForm"),sellerSteps=[...submitForm.querySelectorAll("[data-seller-step]")];

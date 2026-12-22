@@ -399,3 +399,11 @@ html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefro
 @media(max-width:700px){.collection .catalog-status:not(:empty){flex-direction:column;gap:10px;text-align:center}.collection .catalog-status .secondary-action{min-width:130px}}
 
 #storefrontCover:not([src]){display:none}
+
+/* Compact, in-field visibility controls across sign-in, recovery and the Private Vault. */
+.password-field.password-with-eye{display:block;position:relative;min-width:0;width:100%;gap:0}
+.password-field.password-with-eye>input,.vault-unlock-form .password-field.password-with-eye>input{width:100%;min-width:0;padding-inline-end:54px;min-height:48px}
+.password-field.password-with-eye>.password-toggle{position:absolute;top:50%;right:3px;transform:translateY(-50%);display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:7px;box-shadow:none;background:transparent;color:var(--muted);cursor:pointer}
+.password-field.password-with-eye>.password-toggle:hover,.password-field.password-with-eye>.password-toggle:focus-visible{background:var(--surface-alt);color:var(--wine);border:0}
+.password-field.password-with-eye>.password-toggle svg{width:21px;height:21px;display:block;pointer-events:none}
+.password-field.password-with-eye>.password-toggle:focus-visible{outline:2px solid var(--wine);outline-offset:-3px}
