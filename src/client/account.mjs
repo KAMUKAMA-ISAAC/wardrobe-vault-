@@ -78,8 +78,22 @@ $("verificationForm").addEventListener("submit",event=>{event.preventDefault();r
  if(!email||!/^\d{6}$/.test(otp))throw new Error("Enter the six-digit code.");
  const result=await auth.emailOtp.verifyEmail({email,otp});
  if(result.error){$("verificationForm").elements.otp.value="";throw new Error("The code is incorrect or expired. Try again or request a new one.");}
- signUp=false;recoveryMode(false);$("authForm").elements.email.value=email;
- await refresh();if(!verificationEmail&&$("memberPanel").hidden)status("Email verified. Sign in to continue.");
+ // Only the authentication provider's successful OTP response can enter this state.
+ verificationEmail="";verificationFromSession=false;signUp=false;
+ $("verificationForm").reset();show("verificationPanel",false);
+ $("authTitle").textContent="Email verified";status("Email verified.");
+ // Obtain a fresh server session instead of reusing the pre-verification cookie cache.
+ for(const delay of [0,250,600,1200]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  const session=await auth.getSession({query:{disableCookieCache:true}}).catch(()=>null);
+  const user=session?.data?.user;
+  if(!session?.error&&user?.emailVerified===true&&user.email?.toLowerCase()===email.toLowerCase()){
+   location.replace("/account.html?verified=1");return;
+  }
+ }
+ // Never bypass the session requirement if the browser did not receive its auth cookie.
+ recoveryMode(false);$("authForm").elements.email.value=email;
+ status("Email verified. Please sign in to continue.");
 });});
 setInterval(updateVerificationCooldown,1000);
 $("forgotPassword").addEventListener("click",()=>{if(recoveryAvailable){recoveryMode(true);status("");}});
@@ -345,7 +359,8 @@ function renderProfile(user,profile){
  $("editProfileForm").elements.displayName.value=view.name;
 }
 async function refresh(){
- const session=await auth.getSession();
+ const verifiedLanding=pageParams.get("verified")==="1"&&!adminPage&&!sellingPage&&!profilePage&&!socialPage;
+ const session=await auth.getSession(verifiedLanding?{query:{disableCookieCache:true}}:undefined);
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
  if(user&&user.emailVerified!==true){hideWorkspace();clearAdminRecords();renderedUser=null;finishAccountLoading();if(verificationEmail!==user.email)verificationMode(user.email,{fromSession:true});return;}
@@ -353,7 +368,13 @@ async function refresh(){
  if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage||socialPage);
  let member;
- try{const section=memberSection(location.search,location.hash,sellingPage),view=profilePage?"profile":adminPage||socialPage?"identity":["listings","orders","notifications"].includes(section)?section:"identity";member=await request("/api/member?view="+view);}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
+ try{const section=memberSection(location.search,location.hash,sellingPage),view=profilePage?"profile":adminPage||socialPage?"identity":["listings","orders","notifications"].includes(section)?section:"identity";try{member=await request("/api/member?view="+view);}catch(error){
+   // First-time verified members already supplied their name during registration.
+   // Provision only when there is no existing profile; all server authorization still applies.
+   if(!verifiedLanding||error.status!==409||typeof user.name!=="string"||!user.name.trim())throw error;
+   await request("/api/member",{action:"profile",displayName:user.name.trim().slice(0,100)});
+   member=await request("/api/member?view="+view);
+  }}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
  verifiedName($("memberIdentity"),member.profile?.display_name||user.name||user.email||"Signed in",Boolean(member.profile?.seller_verified_at));
  if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);const listingCount=Number(member.listingCount||0);$("profileListings").textContent=listingCount>=100?"100+":String(listingCount);const unread=Number(member.unreadCount||0);$("profileUnread").textContent=unread>=50?"50+":String(unread);show("profileUnread",unread>0);$("profileFollowers").textContent="—";$("profileFollowing").textContent="—";status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
  if(socialPage){hideWorkspace();show("socialPanel",true);finishAccountLoading();status("");await loadPeople();return;}
@@ -376,7 +397,7 @@ async function refresh(){
  show("profileLink",section==="vault");show("sellBackLink",section!=="vault");$("sellBackLink").textContent="My vault";
  if(member.profile?.role==="admin"&&section==="vault")show("adminLink",true);else clearAdminRecords();
  finishAccountLoading();status("");
- if(section==="vault"){show("vaultMenu",true);return;}
+ if(section==="vault"){show("vaultMenu",true);if(verifiedLanding){status("Email verified.");pageParams.delete("verified");history.replaceState(history.state,"","/account.html");}return;}
  if(section==="checkout"){show("checkoutPanel",true);await renderCheckout(member.profile?.id);return;}
  if(section==="sell"){show("vaultPanel",true);show("myListingsPanel",false);show("submissionPanel",true);try{const r=await fetch("/api/catalog",{cache:"no-store"});const d=await r.json();if(Number.isInteger(d.fees?.seller_bps))sellerFeeBps=d.fees.seller_bps;sellerEstimate();}catch{}return;}
  if(section==="listings"){show("vaultPanel",true);show("myListingsPanel",true);show("submissionPanel",false);const listings=member.listings||[];$("listings").replaceChildren(...(listings.length?listings.map(listingCard):[el("p","No pieces submitted yet.","subtle")]));return;}
