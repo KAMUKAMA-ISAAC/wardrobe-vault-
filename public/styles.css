@@ -430,3 +430,7 @@ html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefro
  .collection .filters{grid-template-columns:1fr}
  .collection .filters .search-wrap{grid-column:auto}
 }
+
+/* Minimal brand footer, consistent across all device sizes. */
+footer.brand-footer{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:0;padding-block:clamp(24px,3vw,40px)}
+footer.brand-footer>.footer-name{flex:0 0 auto;justify-content:center}
