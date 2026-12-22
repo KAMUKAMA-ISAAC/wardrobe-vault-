@@ -376,3 +376,11 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 .account-main[aria-busy="true"]{animation:none}
 .account-main #memberPanel:not([hidden]),.account-main #authPanel:not([hidden]){animation:wv-panel-in 100ms var(--motion-ease) both}
 @media(prefers-reduced-motion:reduce){.account-main #memberPanel:not([hidden]),.account-main #authPanel:not([hidden]){animation:none}}
+
+/* Email confirmation, consistent with the account controls. */
+#verificationPanel{display:grid;gap:18px}
+#verificationPanel .verification-address{margin:0;color:var(--wine);font-weight:500;overflow-wrap:anywhere}
+#verificationForm input[name="otp"]{text-align:center;letter-spacing:.32em;font-size:24px;font-variant-numeric:tabular-nums}
+#verification-actions,.verification-actions{display:grid;gap:10px}
+.verification-actions button{width:100%;min-height:46px}
+@media(max-width:700px){#verificationPanel{gap:14px}#verificationForm input[name="otp"]{font-size:24px}}

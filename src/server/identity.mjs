@@ -1,4 +1,5 @@
 import { createRemoteJWKSet,jwtVerify } from "jose";
+import { db } from "./database.mjs";
 import { HttpError } from "./http.mjs";
 let cache;
 export function readBearer(header){
@@ -16,12 +17,19 @@ function configuration(){
  return cache;
 }
 export async function verifiedIdentity(req){
- const conf=configuration();const token=readBearer(req.headers?.authorization);
+ const conf=configuration();const token=readBearer(req.headers?.authorization);let subject;
  try{
    const {payload}=await jwtVerify(token,conf.jwks,{issuer:conf.issuer,audience:conf.audience,algorithms:[conf.algorithm],requiredClaims:["sub","exp","iat"],maxTokenAge:"15m",clockTolerance:5});
    if(typeof payload.sub!=="string"||!payload.sub||payload.sub.length>200)throw new Error("bad subject");
-   return {subject:payload.sub};
+   subject=payload.sub;
  }catch{throw new HttpError(401,"Invalid or expired session");}
+ // Enforce verified email even for sessions issued before the verification policy was enabled.
+ await requireVerifiedEmail(db(),subject);
+ return {subject};
+}
+export async function requireVerifiedEmail(client,subject){
+ const result=await client.query('SELECT "emailVerified" FROM neon_auth."user" WHERE id::text=$1',[subject]);
+ if(result.rows[0]?.emailVerified!==true)throw new HttpError(403,"Verify your email to continue.");
 }
 export async function profileFor(client,subject,{admin=false,lock=false}={}){
  const result=await client.query("SELECT id,display_name,role,seller_verified_at,deactivated_at,created_at FROM profiles WHERE auth_subject=$1"+(lock?" FOR SHARE":""),[subject]);
