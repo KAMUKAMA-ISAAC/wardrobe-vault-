@@ -1,5 +1,5 @@
 import {isPageNavigation,activeTab} from "./navigation.mjs?v=profile-nav1";
-import {installedModes,isInstalledDisplay,installVisible,manualInstallSteps} from "./install-state.mjs";
+import {installedModes,isInstalledDisplay,installVisible,manualInstallSteps} from "./install-state.mjs?v=ios-install2";
 const themeButton=document.getElementById("themeButton"),installButton=document.getElementById("installButton");
 let theme="light";try{theme=localStorage.getItem("wv:theme")||"light";}catch{}
 function applyTheme(){document.documentElement.dataset.theme=theme;if(themeButton){themeButton.textContent=theme==="dark"?"Light mode":"Dark mode";themeButton.setAttribute("aria-pressed",String(theme==="dark"));}}
@@ -13,12 +13,13 @@ try{accepted=sessionStorage.getItem("wv:installed-this-session")==="1";}catch{}
 const installed=()=>isInstalledDisplay(navigator.standalone,mode=>modes[installedModes.indexOf(mode)].matches);
 function updateInstall(){if(!installButton)return;installButton.hidden=!installVisible({installed:installed(),accepted,available:!!installPrompt||seenPrompt||typeof navigator.install==="function",mobile:mobileDevice||compact.matches});installButton.disabled=installing;}
 function didInstall(){accepted=true;installPrompt=null;try{sessionStorage.setItem("wv:installed-this-session","1");}catch{}const dialog=document.getElementById("installDialog");if(dialog?.open)dialog.close();updateInstall();}
-function manualInstall(){const dialog=document.getElementById("installDialog"),steps=document.getElementById("installSteps");if(!dialog||!steps||installed()||accepted)return;steps.replaceChildren(...manualInstallSteps(appleMobile).map(step=>{const li=document.createElement("li");li.textContent=step;return li;}));if(!dialog.open)dialog.showModal();}
+function manualInstall(){const dialog=document.getElementById("installDialog"),steps=document.getElementById("installSteps");if(!dialog||!steps||installed()||accepted)return;if(appleMobile&&(location.pathname!=="/"||location.search||location.hash)){try{sessionStorage.setItem("wv:install-from-home","1");}catch{}location.assign("/");return;}steps.replaceChildren(...manualInstallSteps(appleMobile).map(step=>{const li=document.createElement("li");li.textContent=step;return li;}));if(!dialog.open)dialog.showModal();}
 document.getElementById("installDone")?.addEventListener("click",()=>document.getElementById("installDialog")?.close());
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();if(installed())return;installPrompt=event;seenPrompt=true;accepted=false;try{sessionStorage.removeItem("wv:installed-this-session");}catch{}updateInstall();});
 window.addEventListener("appinstalled",didInstall);
 for(const mode of [...modes,compact]){if(mode.addEventListener)mode.addEventListener("change",updateInstall);else mode.addListener?.(updateInstall);}
 window.addEventListener("pageshow",updateInstall);updateInstall();
+if(appleMobile&&location.pathname==="/"&&!location.search&&!location.hash){try{if(sessionStorage.getItem("wv:install-from-home")==="1"){sessionStorage.removeItem("wv:install-from-home");manualInstall();}}catch{}}
 installButton?.addEventListener("click",async()=>{
  if(installing||installed()||accepted)return;
  installing=true;updateInstall();
