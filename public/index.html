@@ -10,7 +10,7 @@ const wvEarlyView=wvRouteParams.has("piece")?"piece":wvRouteParams.get("saved")=
 document.documentElement.dataset.storefrontView=wvEarlyView;
 if(!location.search||wvEarlyView==="collection"){window.wvPublicCatalogPath="/api/catalog";window.wvPublicCatalogRequest=fetch("/api/catalog",{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
 else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.get(wvEarlyView);const q=new URLSearchParams();if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||""))q.set(wvEarlyView==="piece"?"listingId":"sellerId",id);else q.set("listingIds","");window.wvPublicCatalogPath="/api/catalog?"+q;window.wvPublicCatalogRequest=fetch(window.wvPublicCatalogPath,{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
-</script><link rel="modulepreload" href="/app.js?v=admin-home1"><link rel="stylesheet" href="/styles.css?v=header-refined1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+</script><link rel="modulepreload" href="/app.js?v=admin-home1"><link rel="stylesheet" href="/styles.css?v=header-install-inline1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>
@@ -18,7 +18,7 @@ else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.ge
 <nav aria-label="Main navigation" class="nav">
 <a class="wordmark" href="/" aria-label="Wardrobe Vault home"><img class="brand-symbol" src="/brand-mark.svg" alt="" width="64" height="64"><span class="brand-type"><span class="brand-primary">Wardrobe</span><span class="brand-secondary">VAULT</span></span></a>
 <div class="navlinks"><a href="#collection">The collection</a><a href="/sell">Sell a piece</a><a href="/account.html?profile=1" data-app-tab="profile">Settings</a></div>
-<div class="header-actions"><button type="button" class="install-app-button" id="installButton" hidden><span>Install app</span></button><a class="secondary-action home-admin-link" id="homeAdminLink" href="/admin" hidden>Administration</a><a class="account" id="accountButton" href="/account.html" aria-label="Open account">Vault</a></div>
+<div class="header-actions"><button type="button" class="install-app-button" id="installButton" aria-label="Install app" title="Install app" hidden><svg class="install-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Install app</span></button><a class="secondary-action home-admin-link" id="homeAdminLink" href="/admin" hidden>Administration</a><a class="account" id="accountButton" href="/account.html" aria-label="Open account">Vault</a></div>
 </nav>
 </header>
 <main>
