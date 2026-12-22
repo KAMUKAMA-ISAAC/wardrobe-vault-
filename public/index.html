@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f2e9"><meta name="description" content="Discover exceptional fashion pieces and the stories behind them.">
 <title>Wardrobe Vault — The art of rewearing</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><script>try{document.documentElement.dataset.theme=localStorage.getItem("wv:theme")==="dark"?"dark":"light"}catch{}</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><script>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><script>try{document.documentElement.dataset.theme=localStorage.getItem("wv:theme")==="dark"?"dark":"light"}catch{}</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><script>
 const wvRouteParams=new URLSearchParams(location.search);
 const wvEarlyView=wvRouteParams.has("piece")?"piece":wvRouteParams.get("saved")==="wishlist"?"saved":wvRouteParams.get("saved")==="bag"?"bag":["recent","private","collection"].includes(wvRouteParams.get("view"))?wvRouteParams.get("view"):wvRouteParams.has("seller")?"seller":"home";
 document.documentElement.dataset.storefrontView=wvEarlyView;
