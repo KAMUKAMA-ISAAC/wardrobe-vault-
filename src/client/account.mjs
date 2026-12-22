@@ -1,3 +1,4 @@
+import {auditGroups} from "./admin-audit.mjs";
 import {mountPasswordVisibility,concealPasswords} from "../../public/password-visibility.mjs";
 import {verifiedName} from "../../public/verification.mjs";
 import {uiIcon} from "../../public/ui-icons.mjs";
@@ -134,6 +135,8 @@ $("authForm").addEventListener("submit",e=>{e.preventDefault();const form=e.curr
 });});
 $("signOut").addEventListener("click",()=>run(async()=>{await request("/api/vault",{action:"lock"}).catch(()=>{});const r=await auth.signOut();if(r.error)throw new Error(r.error.message);await refresh();}));
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();run(async()=>{await request("/api/member",{action:"profile",displayName:String(new FormData(e.currentTarget).get("displayName"))});await refresh();status("Your details are saved.");});});
+$("profilePhotoForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,file=form.elements.photo.files?.[0];$("profilePhotoStatus").textContent="";run(async()=>{try{const photo=await encodeFile(file);if(!photo)throw new Error("Choose a profile photo.");await request("/api/member",{action:"profile_photo",photo});form.reset();await refresh();$("profilePhotoStatus").textContent="Profile photo saved.";}catch(error){$("profilePhotoStatus").textContent=errorMessage(error);}});});
+$("removeProfilePhoto").addEventListener("click",()=>run(async()=>{if(!window.confirm("Remove your profile photo?"))return;try{await request("/api/member",{action:"profile_photo_remove"});$("profilePhotoForm").reset();await refresh();$("profilePhotoStatus").textContent="Profile photo removed.";}catch(error){$("profilePhotoStatus").textContent=errorMessage(error);}}));
 $("editProfileForm").addEventListener("submit",e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("displayName")||"");$("profileFeedback").textContent="";run(async()=>{try{await request("/api/member",{action:"profile",displayName:name});await refresh();$("profileFeedback").textContent="Settings saved.";}catch(error){$("profileFeedback").textContent=errorMessage(error);}});});
 
 let sellerStep=0,sellerFeeBps=null,adminDrops=[];
@@ -283,6 +286,42 @@ $("promoForm").addEventListener("submit",e=>{e.preventDefault();const f=new Form
 $("conciergeForm").addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget;run(async()=>{const f=new FormData(form);await request("/api/community",{action:"concierge",details:f.get("details"),budget:f.get("budget")?Number(f.get("budget")):null});form.reset();await refresh();status("Your request has been sent.");});});
 async function renderConcierge(){try{const r=await request("/api/community");show("conciergePanel",true);$("conciergeList").replaceChildren(...(r.requests.length?r.requests.map(x=>{const card=el("article",undefined,"listing");card.append(el("p",x.details),el("p",x.status+" · "+date(x.created_at),"subtle"));return card;}):[el("p","No requests yet.","subtle")]));}catch{}}
 let activeAdminSection=adminSection(location.hash);
+let auditOffset=0,auditNextOffset=null,auditVersion=0,auditTimer;
+function renderAuditHistory(data){
+ auditOffset=Number(data.offset)||0;auditNextOffset=Number.isInteger(data.nextOffset)?data.nextOffset:null;
+ const rows=Array.isArray(data.rows)?data.rows:[];
+ $("auditPrevious").disabled=auditOffset===0;$("auditNext").disabled=auditNextOffset===null;
+ $("auditPage").textContent=rows.length?"Records "+(auditOffset+1)+"–"+(auditOffset+rows.length):"No records";
+ const host=$("adminAudit");host.replaceChildren();
+ if(!rows.length){host.append(el("p","No matching audit activity.","audit-empty"));return;}
+ const table=el("table",undefined,"audit-table"),thead=el("thead"),head=el("tr");
+ for(const label of ["Activity","Performed by","Time (EAT)"]){const th=el("th",label);th.scope="col";head.append(th);}thead.append(head);table.append(thead);
+ for(const group of auditGroups(rows)){const body=el("tbody"),dayRow=el("tr",undefined,"audit-day"),day=el("th",group.day);day.colSpan=3;day.scope="rowgroup";dayRow.append(day);body.append(dayRow);
+  for(const event of group.events){const row=el("tr",undefined,"audit-event"),activity=el("td"),actor=el("td"),timeCell=el("td"),time=el("time",event.time);
+   activity.className="audit-activity";activity.append(el("strong",event.label),el("span",event.categoryLabel,"audit-category"));
+   if(event.entity_id){const ref=el("details",undefined,"audit-reference");ref.append(el("summary","Reference"),el("code",String(event.entity_id)));activity.append(ref);}
+   actor.className="audit-actor";actor.dataset.label="Performed by";actor.append(verifiedName(el("span"),event.display_name||"System",Boolean(event.seller_verified_at)));
+   timeCell.className="audit-time";timeCell.dataset.label="Time (EAT)";if(event.iso)time.dateTime=event.iso;timeCell.append(time);row.append(activity,actor,timeCell);body.append(row);}
+  table.append(body);
+ }host.append(table);
+}
+async function loadAdminAudit(offset=0){
+ if(!adminPage||$("adminPanel").hidden||activeAdminSection!=="admin-audit")return;
+ const version=++auditVersion;const host=$("adminAudit");host.setAttribute("aria-busy","true");$("auditFeedback").textContent="";$("auditPrevious").disabled=true;$("auditNext").disabled=true;
+ const params=new URLSearchParams({view:"audit",q:$("auditSearch").value.trim(),category:$("auditCategory").value,period:$("auditPeriod").value,offset:String(offset)});
+ try{const data=await request("/api/admin?"+params);if(version!==auditVersion||$("adminPanel").hidden)return;renderAuditHistory(data);}
+ catch(error){if(version!==auditVersion)return;if([401,403].includes(error.status)){hideWorkspace();clearAdminRecords();status(errorMessage(error));return;}$("auditFeedback").textContent="Unable to load audit history. Try again."; $("auditPrevious").disabled=auditOffset===0;$("auditNext").disabled=auditNextOffset===null;}
+ finally{if(version===auditVersion)host.setAttribute("aria-busy","false");}
+}
+$("auditFilters").addEventListener("submit",e=>{e.preventDefault();clearTimeout(auditTimer);loadAdminAudit(0);});
+$("auditSearch").addEventListener("input",()=>{clearTimeout(auditTimer);auditTimer=setTimeout(()=>loadAdminAudit(0),250);});
+for(const id of ["auditCategory","auditPeriod"])$(id).addEventListener("change",()=>{clearTimeout(auditTimer);loadAdminAudit(0);});
+$("auditClear").addEventListener("click",()=>{$("auditFilters").reset();clearTimeout(auditTimer);loadAdminAudit(0);});
+$("auditPrevious").addEventListener("click",()=>{if(auditOffset>0)loadAdminAudit(Math.max(0,auditOffset-40));});
+$("auditNext").addEventListener("click",()=>{if(auditNextOffset!==null)loadAdminAudit(auditNextOffset);});
+const adminIcons={"admin-overview":"grid","admin-listings":"image","admin-orders":"bag","admin-members":"people","admin-concierge":"message","admin-drops":"clock","admin-promotions":"tag","admin-settings":"lock","admin-audit":"receipt"};
+for(const link of document.querySelectorAll(".admin-nav-link")){const icon=adminIcons[link.getAttribute("href").slice(1)];if(icon){const label=el("span",link.textContent);link.replaceChildren(uiIcon(icon),label);}}
+
 function applyAdminSearch(){
  for(const input of document.querySelectorAll("[data-admin-search]")){
   const id=input.dataset.adminSearch,records=[...$(id).children].filter(x=>x.classList.contains("listing")||x.classList.contains("admin-audit-row"));
@@ -296,13 +335,14 @@ function switchAdminSection(section,scroll=false){
  activeAdminSection=adminSection(section);
  for(const panel of document.querySelectorAll("[data-admin-section]"))panel.hidden=panel.id!==activeAdminSection;
  for(const link of document.querySelectorAll(".admin-nav-link")){if(link.getAttribute("href")==="#"+activeAdminSection)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
+ if(activeAdminSection==="admin-audit")loadAdminAudit(0);
  if(scroll){window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});const heading=$(activeAdminSection).querySelector("h3");heading?.setAttribute("tabindex","-1");heading?.focus({preventScroll:true});}
 }
 for(const link of document.querySelectorAll("[data-admin-link]"))link.addEventListener("click",event=>{event.preventDefault();const hash=link.getAttribute("href");if(location.hash!==hash)history.pushState(null,"",hash);switchAdminSection(hash,true);});
 for(const input of document.querySelectorAll("[data-admin-search]"))input.addEventListener("input",applyAdminSearch);
 function restoreAdminSection(){if(adminPage&&!$("adminPanel").hidden&&activeAdminSection!==adminSection(location.hash))switchAdminSection(location.hash);}
 window.addEventListener("hashchange",restoreAdminSection);window.addEventListener("popstate",restoreAdminSection);
-function clearAdminRecords(){photoObserver?.disconnect();for(const id of ["adminMetrics","adminMembers","adminDrops","adminPromos","adminConcierge","adminOrders","adminListings","adminAudit"])$(id).replaceChildren();}
+function clearAdminRecords(){photoObserver?.disconnect();auditVersion++;clearTimeout(auditTimer);auditOffset=0;auditNextOffset=null;$("auditFilters").reset();$("auditFeedback").textContent="";$("adminAudit").setAttribute("aria-busy","false");$("auditPage").textContent="";for(const id of ["adminMetrics","adminMembers","adminDrops","adminPromos","adminConcierge","adminOrders","adminListings","adminAudit"])$(id).replaceChildren();}
 function renderAdminExtras(r){$("vaultConfiguration").textContent=r.vaultConfigured?"Passphrase set":"Passphrase not set";$("vaultPassphraseSave").textContent=r.vaultConfigured?"Change passphrase":"Set passphrase";adminDrops=r.drops||[];const metrics=r.metrics||{};$("adminMetrics").replaceChildren(...[["Members",metrics.members],["Pending review",metrics.pending],["Published",metrics.published],["Completed orders",metrics.completed],["Completed commission",money(metrics.revenue||0)]].map(([label,value])=>{const box=el("div",undefined,"metric");box.append(el("strong",String(value??0)),el("p",label,"subtle"));return box;}));
  $("adminMembers").replaceChildren(...((r.profiles||[]).length?r.profiles.map(p=>{const card=el("div",undefined,"listing");card.append(verifiedName(el("h4"),p.display_name,Boolean(p.seller_verified_at)),el("p",p.role+" · "+(p.seller_verified_at?"Verified":"Not verified")+" · "+(p.private_vault_access?"Private access granted":"Standard access"),"subtle"),actionButton(p.private_vault_access?"Revoke private access":"Grant private access",()=>mutateAdmin({action:"private_access",profileId:p.id,enabled:!p.private_vault_access})));if(!p.seller_verified_at){const verify=actionButton("Verify seller",()=>mutateAdmin({action:"verify_seller",sellerId:p.id}));verify.className="button";card.append(verify);}if(p.role==="member")card.append(deleteButton("Delete member","Delete this member? Their marketplace access and Private Vault access will be revoked, and their listings removed.",()=>mutateAdmin({action:"delete_member",profileId:p.id}),p.can_delete===true));return card;}):[el("p","No members yet.","subtle")]));
  $("adminDrops").replaceChildren(...(adminDrops.length?adminDrops.map(d=>{const card=el("article",undefined,"listing");card.append(el("h4",d.title),el("p","Public release · "+new Date(d.starts_at).toLocaleString("en-UG"),"subtle"));if(d.can_delete)card.append(deleteButton("Delete drop","Delete this empty collection drop?",()=>mutateAdmin({action:"delete_drop",dropId:d.id})));return card;}):[el("p","No exclusive drops yet.","subtle")]));
@@ -333,6 +373,11 @@ const personHref=id=>"/account.html?person="+encodeURIComponent(id);
 const peopleHref=(list,id="")=>"/account.html?people="+list+(id?"&person="+encodeURIComponent(id):"");
 function personLink(label,href,cls="text-action"){const a=el("a",label,cls);a.href=href;return a;}
 function personInitials(name){return String(name||"Member").trim().split(/\s+/u).slice(0,2).map(x=>Array.from(x)[0]?.toLocaleUpperCase()||"").join("")||"WV";}
+function paintAvatar(node,name,key){
+ const initials=personInitials(name);node.textContent=initials;
+ if(typeof key!=="string"||!/^uploaded\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key))return;
+ const img=el("img");img.alt="";img.decoding="async";img.loading="lazy";img.addEventListener("error",()=>{if(node.contains(img))node.textContent=initials;},{once:true});img.src="/api/photo?avatar=1&id="+encodeURIComponent(key.slice(9));node.replaceChildren(img);
+}
 function followControl(person,selfId){
  if(person.id===selfId)return el("span","You","profile-role");
  const control=actionButton(person.followed_by_me?"Following":"Follow",async()=>{await request("/api/community",{action:"follow",profileId:person.id,enabled:!person.followed_by_me});await loadPeople(false);});
@@ -341,11 +386,11 @@ function followControl(person,selfId){
 function renderPersonSummary(data){
  for(const node of document.querySelectorAll("#socialPanel .social-tabs,#peopleSearchForm,#peopleList"))node.hidden=personOnly;
  const p=data.person,showPerson=Boolean(personId);show("personSummary",showPerson);
- if(showPerson){$("personAvatar").textContent=personInitials(p.display_name);verifiedName($("personName"),p.display_name,p.verified_seller===true);$("personFollowers").textContent=p.followers_count;$("personFollowing").textContent=p.following_count;$("personFollowersLink").href=peopleHref("followers",p.id);$("personFollowingLink").href=peopleHref("following",p.id);const actions=[followControl(p,data.selfId)];if(p.verified_seller)actions.push(personLink("View wardrobe","/?seller="+encodeURIComponent(p.id)));$("personActions").replaceChildren(...actions);}
+ if(showPerson){paintAvatar($("personAvatar"),p.display_name,p.avatar_key);verifiedName($("personName"),p.display_name,p.verified_seller===true);$("personFollowers").textContent=p.followers_count;$("personFollowing").textContent=p.following_count;$("personFollowersLink").href=peopleHref("followers",p.id);$("personFollowingLink").href=peopleHref("following",p.id);const actions=[followControl(p,data.selfId)];if(p.verified_seller)actions.push(personLink("View wardrobe","/?seller="+encodeURIComponent(p.id)));$("personActions").replaceChildren(...actions);}
  for(const [id,list] of [["discoverPeopleTab","discover"],["followersTab","followers"],["followingTab","following"]]){const a=$(id);a.href=peopleHref(list,list==="discover"?"":personId);if(list===socialList)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
 }
 function peopleCard(person,selfId){
- const row=el("article",undefined,"people-card"),avatar=el("div",personInitials(person.display_name),"people-avatar");avatar.setAttribute("aria-hidden","true");const info=el("div",undefined,"people-info"),name=personLink(person.display_name,person.id===selfId?"/account.html?profile=1":personHref(person.id),"people-name");verifiedName(name,person.display_name,person.verified_seller===true);info.append(name);info.append(el("span",person.followers_count+" "+(person.followers_count===1?"follower":"followers"),"people-counter"));row.append(avatar,info,followControl(person,selfId));return row;
+ const row=el("article",undefined,"people-card"),avatar=el("div",personInitials(person.display_name),"people-avatar");avatar.setAttribute("aria-hidden","true");paintAvatar(avatar,person.display_name,person.avatar_key);const info=el("div",undefined,"people-info"),name=personLink(person.display_name,person.id===selfId?"/account.html?profile=1":personHref(person.id),"people-name");verifiedName(name,person.display_name,person.verified_seller===true);info.append(name);info.append(el("span",person.followers_count+" "+(person.followers_count===1?"follower":"followers"),"people-counter"));row.append(avatar,info,followControl(person,selfId));return row;
 }
 async function loadPeople(append=false){
  if(!append)peopleOffset=0;
@@ -358,7 +403,7 @@ $("peopleSearchForm").addEventListener("submit",e=>{e.preventDefault();peopleQue
 $("peopleMore").addEventListener("click",()=>run(()=>loadPeople(true)));
 function renderProfile(user,profile){
  const view=profileView(user,profile);
- $("profileAvatar").textContent=view.initials;verifiedName($("profileDisplayName"),view.name,view.sellerVerified);$("profileRole").textContent=view.role;
+ paintAvatar($("profileAvatar"),view.name,profile?.avatar_key);show("removeProfilePhoto",Boolean(profile?.avatar_key));verifiedName($("profileDisplayName"),view.name,view.sellerVerified);$("profileRole").textContent=view.role;
  $("profileEmail").textContent=view.email;$("profileEmailStatus").textContent=view.emailStatus;show("profileEmailStatus",Boolean(view.emailStatus));$("profileEmailStatus").dataset.verified=String(view.emailVerified);
  $("profileJoined").textContent=view.joined?date(view.joined):"—";$("profileSellerStatus").textContent=view.sellerStatus;$("profileSellerStatus").dataset.verified=String(view.sellerVerified);
  $("editProfileForm").elements.displayName.value=view.name;
@@ -369,7 +414,7 @@ async function refresh(){
  if(session.error)throw new Error(session.error.message||"Account unavailable");
  const user=session.data?.user;
  if(user&&user.emailVerified!==true){hideWorkspace();clearAdminRecords();renderedUser=null;finishAccountLoading();if(verificationEmail!==user.email)verificationMode(user.email,{fromSession:true});return;}
- const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();$("profileFeedback").textContent="";$("editProfileForm").reset();}show("authPanel",!user);show("memberPanel",!!user);
+ const identity=user?(user.id||user.email||null):null;const sameUser=identity!==null&&identity===renderedUser;renderedUser=identity;if(!sameUser){hideWorkspace();clearAdminRecords();$("profileFeedback").textContent="";$("profilePhotoStatus").textContent="";$("profilePhotoForm").reset();$("editProfileForm").reset();}show("authPanel",!user);show("memberPanel",!!user);
  if(!user){finishAccountLoading();clearAdminRecords();status("");return;}
  $("memberIdentity").textContent=user.name||user.email||"Signed in";show("sellBackLink",sellingPage||adminPage||profilePage||socialPage);
  let member;
@@ -390,7 +435,7 @@ async function refresh(){
   show("adminDenied",false);show("profilePanel",false);show("adminLink",true);finishAccountLoading();show("adminPanel",true);renderAdminExtras(r);
   if(r.fees){$("feesForm").elements.buyer.value=r.fees.buyer_bps/100;$("feesForm").elements.seller.value=r.fees.seller_bps/100;}
   $("adminOrders").replaceChildren(...(r.orders.length?r.orders.map(o=>orderCard(o,true)):[el("p","No orders yet.","subtle")]));
-  $("adminAudit").replaceChildren(...(r.audit.length?r.audit.map(a=>{const row=el("article",undefined,"admin-audit-row");const details=el("p",undefined,"subtle");details.append(verifiedName(el("span"),a.display_name||"System",Boolean(a.seller_verified_at))," · "+date(a.created_at));row.append(el("strong",a.action.replaceAll("_"," ")),details);return row;}):[el("p","No activity yet.","subtle")]));
+  renderAuditHistory({rows:r.audit||[],offset:0,nextOffset:r.auditNextOffset});
   photoObserver?.disconnect();$("adminListings").replaceChildren(...(r.listings.length?r.listings.map(adminCard):[el("p","No submissions to review.","subtle")]));
   for(const row of document.querySelectorAll("#adminListings [data-listing-id]"))if(openIds.has(row.dataset.listingId))row.querySelector("details").open=true;
   switchAdminSection(activeAdminSection);applyAdminSearch();status("");return;

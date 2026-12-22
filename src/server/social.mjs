@@ -1,6 +1,6 @@
 import {HttpError,uuid} from "./http.mjs";
 const lists=new Set(["discover","followers","following"]);
-const projection=(alias="p")=>`${alias}.id,${alias}.display_name,(${alias}.seller_verified_at IS NOT NULL) AS verified_seller,
+const projection=(alias="p")=>`${alias}.id,${alias}.display_name,${alias}.avatar_key,(${alias}.seller_verified_at IS NOT NULL) AS verified_seller,
  (SELECT count(*)::int FROM seller_follows sf JOIN profiles active ON active.id=sf.profile_id AND active.deactivated_at IS NULL WHERE sf.seller_id=${alias}.id) AS followers_count,
  (SELECT count(*)::int FROM seller_follows sf JOIN profiles active ON active.id=sf.seller_id AND active.deactivated_at IS NULL WHERE sf.profile_id=${alias}.id) AS following_count,
  EXISTS(SELECT 1 FROM seller_follows sf WHERE sf.profile_id=$1 AND sf.seller_id=${alias}.id) AS followed_by_me`;

@@ -43,6 +43,21 @@ export default async function handler(req,res){
    const r=await db().query("INSERT INTO profiles(auth_subject,display_name) VALUES($1,$2) ON CONFLICT(auth_subject) DO UPDATE SET display_name=excluded.display_name WHERE profiles.deactivated_at IS NULL RETURNING id,display_name,role,seller_verified_at",[subject,displayName]);
    if(!r.rowCount)throw new HttpError(403,"This member account has been deactivated.");return res.status(200).json({profile:r.rows[0]});
   }
+  if(input.action==="profile_photo"||input.action==="profile_photo_remove"){
+   const owner=await profileFor(db(),subject);let uploadedKey=null,oldKey=null;
+   try{
+    if(input.action==="profile_photo")uploadedKey=await storePhoto(input.photo);
+    oldKey=await transaction(async c=>{
+     const current=await c.query("SELECT avatar_key FROM profiles WHERE id=$1 AND deactivated_at IS NULL FOR UPDATE",[owner.id]);
+     if(!current.rowCount)throw new HttpError(403,"This member account is unavailable.");
+     await c.query("UPDATE profiles SET avatar_key=$1 WHERE id=$2",[uploadedKey,owner.id]);
+     await c.query("INSERT INTO audit_events(actor_id,action,entity_id) VALUES($1,$2,$1)",[owner.id,uploadedKey?"profile.photo_updated":"profile.photo_removed"]);
+     return current.rows[0].avatar_key;
+    });
+   }catch(error){if(uploadedKey)await removePhoto(uploadedKey).catch(()=>{});throw error;}
+   if(oldKey&&oldKey!==uploadedKey)await removePhoto(oldKey).catch(()=>{});
+   return res.status(200).json({ok:true});
+  }
   if(input.action==="read_notifications"){
    const profile=await profileFor(db(),subject);await db().query("UPDATE notifications SET read_at=now() WHERE profile_id=$1 AND read_at IS NULL",[profile.id]);return res.status(200).json({ok:true});
   }

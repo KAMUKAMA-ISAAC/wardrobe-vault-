@@ -32,7 +32,7 @@ export async function requireVerifiedEmail(client,subject){
  if(result.rows[0]?.emailVerified!==true)throw new HttpError(403,"Verify your email to continue.");
 }
 export async function profileFor(client,subject,{admin=false,lock=false}={}){
- const result=await client.query("SELECT id,display_name,role,seller_verified_at,deactivated_at,created_at FROM profiles WHERE auth_subject=$1"+(lock?" FOR SHARE":""),[subject]);
+ const result=await client.query("SELECT id,display_name,role,seller_verified_at,deactivated_at,created_at,avatar_key FROM profiles WHERE auth_subject=$1"+(lock?" FOR SHARE":""),[subject]);
  const row=result.rows[0];
  if(!row)throw new HttpError(409,"Create a profile first");
  if(row.deactivated_at)throw new HttpError(403,"This member account has been deactivated.");

@@ -9,7 +9,9 @@ export default async function handler(req,res){
  try{
   const key="uploaded/"+uuid(req.query.id);
   let result;
-  if(req.query.review==="1"){
+  if(req.query.avatar==="1"){
+   result=await db().query("SELECT 1 FROM profiles WHERE avatar_key=$1 AND deactivated_at IS NULL LIMIT 1",[key]);
+  }else if(req.query.review==="1"){
    const {subject}=await verifiedIdentity(req);
    const profile=await profileFor(db(),subject);
    result=await db().query("SELECT 1 FROM listing_images i JOIN listings l ON l.id=i.listing_id WHERE i.object_key=$1 AND ($2::boolean OR l.seller_id=$3) LIMIT 1",[key,profile.role==="admin",profile.id]);

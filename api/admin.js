@@ -1,3 +1,4 @@
+import {readAudit} from "../src/server/admin-audit.mjs";
 import {hashPassphrase} from "../src/server/vault-lock.mjs";
 import {archiveOrder,archiveListing,deactivateMember} from "../src/server/admin-delete.mjs";
 import { allow,bodyObject,HttpError,replyError,requiredText,positiveAmount,uuid } from "../src/server/http.mjs";
@@ -13,6 +14,7 @@ export default async function handler(req,res){
   const {subject}=await verifiedIdentity(req);
   if(req.method==="GET"){
    await profileFor(db(),subject,{admin:true});
+   if(req.query?.view==="audit")return res.status(200).json(await readAudit(db(),req.query));
    const result=await db().query(`SELECT l.id,CASE WHEN l.status='published' AND NOT ${directApproval()} AND a.expires_at<=now() THEN 'expired' ELSE l.status END AS status,l.asking_price,l.inspection_at,l.approved_at,p.title,p.designer,p.story,p.category,l.size,l.condition,l.measurements,l.created_at,l.drop_id,${directApproval()} AS direct_approval,(SELECT preferred_at FROM inspection_requests WHERE listing_id=l.id) AS preferred_at,(SELECT scheduled_at FROM inspection_requests WHERE listing_id=l.id) AS scheduled_at,(SELECT status FROM inspection_requests WHERE listing_id=l.id) AS inspection_status,s.id AS seller_id,s.display_name,s.seller_verified_at,(l.status<>'reserved' AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.listing_id=l.id AND o.status NOT IN ('closed','cancelled','refunded'))) AS can_delete,
     (SELECT count(*)::int FROM listing_images i WHERE i.listing_id=l.id AND i.consent_confirmed=true) AS photo_count,
     (SELECT COALESCE(json_agg(json_build_object('id',i.id,'key',i.object_key,'alt',i.alt_text,'approved',i.consent_confirmed) ORDER BY i.sort_order,i.id),'[]'::json) FROM listing_images i WHERE i.listing_id=l.id AND i.object_key LIKE 'uploaded/%') AS photos,
@@ -22,14 +24,14 @@ export default async function handler(req,res){
     WHERE l.status<>'removed' AND l.archived_at IS NULL ORDER BY l.created_at DESC LIMIT 200`);
    const fees=await db().query("SELECT buyer_bps,seller_bps FROM fee_settings WHERE id=true");
    const orders=await db().query(`SELECT o.id,o.status,o.buyer_total,o.seller_payout,o.created_at,p.title,b.display_name AS buyer,s.display_name AS seller,b.seller_verified_at AS buyer_verified_at,s.seller_verified_at,(o.status IN ('closed','cancelled','refunded')) AS can_delete FROM orders o JOIN listings l ON l.id=o.listing_id JOIN pieces p ON p.id=l.piece_id JOIN profiles b ON b.id=o.buyer_id JOIN profiles s ON s.id=o.seller_id WHERE o.archived_at IS NULL ORDER BY o.created_at DESC LIMIT 100`);
-   const audit=await db().query("SELECT a.action,a.entity_id,a.created_at,p.display_name,p.seller_verified_at FROM audit_events a LEFT JOIN profiles p ON p.id=a.actor_id ORDER BY a.created_at DESC LIMIT 40");
+   const audit=await readAudit(db());
    const [metrics,profiles,drops,requests,promos,vault]=await Promise.all([
     db().query("SELECT (SELECT count(*) FROM profiles WHERE deactivated_at IS NULL)::int AS members,(SELECT count(*) FROM listings WHERE archived_at IS NULL AND status IN ('submitted','inspection','agreement'))::int AS pending,(SELECT count(*) FROM listings WHERE archived_at IS NULL AND status='published')::int AS published,(SELECT count(*) FROM orders WHERE status='closed')::int AS completed,(SELECT COALESCE(sum(buyer_fee+seller_fee),0) FROM orders WHERE status='closed') AS revenue"),
     db().query("SELECT p.id,p.display_name,p.role,p.seller_verified_at,COALESCE(m.granted,false) AS private_vault_access,(p.role='member' AND NOT EXISTS(SELECT 1 FROM orders o WHERE (o.buyer_id=p.id OR o.seller_id=p.id) AND o.status NOT IN ('closed','cancelled','refunded')) AND NOT EXISTS(SELECT 1 FROM listings l WHERE l.seller_id=p.id AND l.status='reserved')) AS can_delete FROM profiles p LEFT JOIN private_vault_members m ON m.profile_id=p.id WHERE p.deactivated_at IS NULL ORDER BY p.created_at DESC LIMIT 200"),
     db().query("SELECT d.id,d.title,d.starts_at,d.early_access_at,NOT EXISTS(SELECT 1 FROM listings l WHERE l.drop_id=d.id) AS can_delete FROM collection_drops d ORDER BY starts_at DESC LIMIT 100"),
     db().query("SELECT c.id,c.details,c.budget_ugx,c.status,c.created_at,p.display_name FROM concierge_requests c JOIN profiles p ON p.id=c.profile_id ORDER BY c.created_at DESC LIMIT 100"),
     db().query("SELECT id,code,percentage_bps,starts_at,expires_at FROM promo_drafts ORDER BY created_at DESC LIMIT 100"),db().query("SELECT passphrase_hash IS NOT NULL AS configured FROM private_vault_settings WHERE id=true")]);
-   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows,metrics:metrics.rows[0],profiles:profiles.rows,drops:drops.rows,concierge:requests.rows,promos:promos.rows,vaultConfigured:vault.rows[0]?.configured===true});
+   return res.status(200).json({listings:result.rows,fees:fees.rows[0],orders:orders.rows,audit:audit.rows,auditNextOffset:audit.nextOffset,metrics:metrics.rows[0],profiles:profiles.rows,drops:drops.rows,concierge:requests.rows,promos:promos.rows,vaultConfigured:vault.rows[0]?.configured===true});
   }
   const input=bodyObject(req);
   let uploadedKey;

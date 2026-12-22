@@ -417,3 +417,87 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
  .nav:has(#adminLink:not([hidden])) .header-actions #adminLink{grid-column:1/-1;min-height:46px}
  .nav:has(#adminLink:not([hidden])) .header-actions:not(:has(.install-app-button:not([hidden]))) #adminLink{grid-column:auto}
 }
+
+/* Editorial administration: consistent panels, quiet borders, purposeful navigation. */
+#adminPanel.admin-workspace{gap:clamp(14px,2vw,26px)}
+.admin-page .admin-sidebar{border-radius:14px;padding:12px;box-shadow:none}
+.admin-page .admin-navigation{gap:6px}
+.admin-page .admin-nav-link{gap:10px;border-radius:9px;box-shadow:none}
+.admin-page .admin-nav-link>.ui-icon{width:19px;height:19px;flex:none}
+.admin-page .admin-content .admin-block{border-radius:14px;box-shadow:none;padding:clamp(20px,3vw,36px)}
+.admin-page .admin-content .metric{border-radius:10px;box-shadow:none}
+.admin-page .admin-content .metric:last-child{grid-column:span 2}
+.admin-page .admin-shortcut{border-radius:10px;min-height:76px;box-shadow:none}
+.admin-page .admin-content .admin-list-toolbar{border-radius:10px;padding:14px;box-shadow:none}
+.admin-page .admin-content .admin-record-list>.listing,.admin-page .admin-content .admin-settings .listing,.admin-page .admin-content #adminDrops>.listing,.admin-page .admin-content #adminPromos>.listing{border-radius:11px;box-shadow:none;min-width:0}
+.admin-page .admin-content .listing .actions{gap:8px}
+.admin-page .admin-content .listing .actions>.text-action,.admin-page .admin-content .listing .actions>.button{flex:0 1 auto;min-width:0}
+/* Audit journal: searchable and paginated, grouped by the date in Uganda. */
+.admin-content .audit-filters{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1.15fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin:0 0 16px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);max-width:none}
+.audit-filters label{display:grid;gap:6px;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
+.audit-filters input,.audit-filters select{width:100%;min-width:0;min-height:46px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink);font-size:14px}
+.audit-filters #auditClear{white-space:nowrap;min-height:46px;font-size:13px;padding:10px 12px;margin:0;box-shadow:none}
+.audit-feedback:empty{display:none}.audit-feedback{padding:10px 0;font-size:13px;color:var(--wine)}
+.audit-history{min-width:0;position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--paper)}
+.audit-history[aria-busy="true"]{opacity:.66;min-height:52px}
+.audit-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+.audit-table thead{background:var(--surface)}
+.audit-table thead th{padding:13px 16px;font-weight:600;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.audit-table thead th:first-child{width:46%}.audit-table thead th:nth-child(2){width:36%}.audit-table thead th:last-child{width:18%}
+.audit-table .audit-day th{background:var(--surface-alt);color:var(--ink);border-block:1px solid var(--line);font-weight:600;font-size:12px;padding:10px 16px}
+.audit-table .audit-event td{padding:16px;vertical-align:top;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.audit-table tbody:last-child tr:last-child td{border-bottom:0}
+.audit-activity>strong{display:block;font-size:14px;line-height:1.4;color:var(--ink);font-weight:600}
+.audit-category{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.audit-actor{color:var(--ink)}.audit-time{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.audit-reference{margin-top:7px;font-size:12px;color:var(--muted)}
+.audit-reference summary{cursor:pointer;color:var(--wine);font-weight:600;width:fit-content}
+.audit-reference code{display:block;margin-top:6px;font-size:11px;white-space:normal;overflow-wrap:anywhere;color:var(--ink)}
+.audit-empty{text-align:center;padding:28px 15px;margin:0;color:var(--muted)}
+.audit-pagination{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:16px}
+.audit-pagination .text-action{font-size:13px;min-height:45px;box-shadow:none;margin:0;justify-self:start;min-width:96px}
+.audit-pagination .text-action:last-child{justify-self:end}
+.audit-pagination #auditPage{font-size:12px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:1120px){.admin-content .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-filters label:first-child{grid-column:1/-1}.audit-filters #auditClear{grid-column:1/-1}}
+@media(max-width:1050px){.admin-page .admin-content .metric:last-child{grid-column:1/-1}}
+@media(max-width:760px){
+ .admin-page .admin-sidebar{padding:8px;border-radius:12px}
+ .admin-page .admin-navigation{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .admin-page .admin-navigation .admin-nav-link:last-child:nth-child(odd){grid-column:auto}
+ .admin-page .admin-nav-link{flex-direction:column;justify-content:center;gap:5px;min-height:66px;padding:8px 4px;border-radius:8px;font-size:11px;text-align:center;line-height:1.2}
+ .admin-page .admin-nav-link>.ui-icon{width:18px;height:18px}
+ .admin-page .admin-content .admin-block{padding:17px 13px;border-radius:12px}
+ .admin-page .admin-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .admin-page .admin-shortcut{padding:12px;min-height:68px}
+ .admin-page .admin-shortcut strong{font-size:13px}
+ .admin-page .admin-content .admin-record-list>.listing{padding:14px}
+ .admin-page .admin-content .listing .actions>*{flex:1 1 120px}
+ .admin-content .audit-filters{padding:10px;gap:10px;margin-bottom:12px}
+ .audit-filters input,.audit-filters select{font-size:16px;min-height:46px;padding:8px 7px}
+ .audit-history{border:0;background:transparent;border-radius:0}
+ .audit-table,.audit-table tbody,.audit-table tr,.audit-table td{display:block;width:100%}
+ .audit-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .audit-table tbody{display:grid;gap:8px;margin-bottom:14px}
+ .audit-table .audit-day th{display:block;width:100%;border:0;background:transparent;padding:7px 0 2px;font-size:12px;color:var(--muted)}
+ .audit-table .audit-event{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:13px 12px}
+ .audit-table .audit-event td{border:0;padding:0;min-width:0}
+ .audit-table .audit-activity{grid-column:1/-1;border-bottom:1px solid var(--line)!important;padding-bottom:10px!important}
+ .audit-table .audit-actor,.audit-table .audit-time{font-size:12px}
+ .audit-table .audit-actor:before,.audit-table .audit-time:before{display:block;content:attr(data-label);font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px}
+ .audit-table .audit-time{text-align:right}
+ .audit-pagination{gap:7px;margin-top:10px}
+ .audit-pagination .text-action{min-width:0;width:100%;padding:8px 5px;font-size:12px}
+ .audit-pagination #auditPage{font-size:11px}
+ .audit-empty{border:1px dashed var(--line);border-radius:10px;background:var(--paper)}
+}
+/* Member avatars: circular crops, a single-file picker, and clear save/remove controls. */
+.profile-avatar,.people-avatar{overflow:hidden;position:relative}
+.profile-avatar>img,.people-avatar>img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+#profilePhotoForm{padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
+#profilePhotoForm .file-picker{min-height:112px;padding:14px}
+.profile-photo-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.profile-photo-actions:has(#removeProfilePhoto[hidden]){grid-template-columns:1fr}
+.profile-photo-actions .button,.profile-photo-actions .text-action{margin:0;min-height:46px;text-align:center;justify-content:center}
+#profilePhotoStatus{margin:0;font-size:13px;color:var(--wine)}
+#profilePhotoStatus:empty{display:none}
+@media(max-width:760px){#profilePhotoForm .file-picker{min-height:102px}.profile-photo-actions .button,.profile-photo-actions .text-action{font-size:13px;padding:9px 7px}}
