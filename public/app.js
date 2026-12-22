@@ -20,6 +20,7 @@ const button=(title,fn,cls="secondary-action")=>{const b=make("button",title,cls
 const link=(title,href,cls="button")=>{const a=make("a",title,cls);a.href=href;return a;};
 function withIcon(control,icon){control.prepend(uiIcon(icon));control.classList.add("icon-control");return control;}
 for(const [id,icon] of [["savedButton","heart"],["bagButton","bag"],["followingButton","people"],["recentButton","clock"],["privateButton","lock"]])withIcon($(id),icon);
+document.querySelector(".collection-search-field")?.prepend(uiIcon("search"));
 function local(key){try{const v=JSON.parse(localStorage.getItem("wv:"+key)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];}catch{return [];}}
 function store(key,ids){try{localStorage.setItem("wv:"+key,JSON.stringify(ids.slice(0,100)));}catch{}}
 function saved(kind){return shopAuth?serverSaved.filter(x=>x.kind===kind).map(x=>x.listing_id):local(kind);}
@@ -85,14 +86,14 @@ async function openVault(){
 $("privateButton").addEventListener("click",()=>location.assign(storefrontHref("private")));window.addEventListener("pagehide",()=>{if(privateAccess)hidePrivatePieces(true);});document.addEventListener("visibilitychange",()=>{if(!document.hidden&&privateAccess&&Date.parse(vault.expiresAt)<=Date.now())hidePrivatePieces(true);});
 
 function render(){
- if(!loaded)return;const q=$("search").value.trim().toLowerCase(),sort=$("sort").value,category=$("category").value,seller=$("sellerFilter").value||selectedSeller;const heading=document.querySelector(".collection .section-heading h2"),name=catalog.find(i=>i.sellerId===seller)?.seller;if(heading){if(name){heading.replaceChildren(verifiedName(make("span"),name,catalog.some(i=>i.sellerId===seller&&i.verified===true)),"’s wardrobe");}else heading.textContent="The collection";}
+ if(!loaded)return;const q=$("search").value.trim().toLowerCase(),sort=$("sort").value,category=$("category").value,seller=selectedSeller;const heading=document.querySelector(".collection .section-heading h2"),name=catalog.find(i=>i.sellerId===seller)?.seller;if(heading){if(name){heading.replaceChildren(verifiedName(make("span"),name,catalog.some(i=>i.sellerId===seller&&i.verified===true)),"’s wardrobe");}else heading.textContent="The collection";}
  let result=catalog.filter(i=>!i.earlyAccess&&(!category||i.category===category)&&(!seller||i.sellerId===seller)&&[i.title,i.designer,i.seller,i.size,i.category].some(v=>String(v??"").toLowerCase().includes(q)));
  if(sort==="low")result.sort((a,b)=>a.price-b.price);if(sort==="high")result.sort((a,b)=>b.price-a.price);
  $("count").textContent=result.length+(result.length===1?" piece":" pieces");$("catalogStatus").textContent=result.length?"":catalog.length?"No pieces match your filters.":"No pieces available.";
  const savedIds=new Set(saved("wishlist"));
  $("items").replaceChildren(...result.map((i,index)=>{const card=make("article",undefined,"piece"),view=link("",pieceHref(i.id),"piece-view"),media=make("div",undefined,"piece-media"),img=image(i);if(img){if(location.hash==="#collection"&&index<2){img.loading="eager";img.fetchPriority="high";}media.append(img);}else media.textContent="Photography pending";const meta=make("p",undefined,"piece-meta");const attributes=[i.designer,i.size].filter(Boolean).join(" · ");if(attributes)meta.append(attributes+(i.seller?" · ":""));if(i.seller)meta.append(verifiedName(make("span"),i.seller,i.verified===true));view.append(media,make("h3",i.title,"piece-name"),meta,make("p",price(i.price),"piece-price"),make("span","View piece","piece-cta"));const isSaved=savedIds.has(i.id),save=button("",async()=>toggleSaved(i,"wishlist"),"save-piece");save.append(uiIcon("heart"),make("span",isSaved?"Saved":"Save piece"));save.dataset.saveId=i.id;save.setAttribute("aria-pressed",String(isSaved));card.append(view,save);return card;}));
 }
-let searchTimer;$("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,100);});$("sort").addEventListener("change",render);$("category").addEventListener("change",render);$("sellerFilter").addEventListener("change",()=>{const seller=$("sellerFilter").value;location.assign(validListingId(seller)?"/?seller="+encodeURIComponent(seller):"/#collection");});updateCounts();
+let searchTimer;$("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,100);});$("sort").addEventListener("change",render);$("category").addEventListener("change",render);updateCounts();
 // Public collection reads do not wait for authentication or include vault credentials.
 const publicFirst=destination==="home"||destination==="seller";
 const sessionReady=(async()=>{try{const mod=await import("/shop-auth-bundle.js");shopAuth=await mod.startShopAuth();}catch{}await sync();updateSaveControls();})();
@@ -108,14 +109,13 @@ try{
  const body=await fetchPublicCatalog(path,prefetched);if(!Array.isArray(body.items))throw Error();
  offersEnabled=body.offersEnabled===true;catalog=body.items.filter(x=>x&&!x.earlyAccess&&typeof x.title==="string"&&Number.isSafeInteger(x.price)&&x.price>0);
  if(!publicFirst)await sessionReady;
- const sellers=new Map(catalog.filter(x=>!x.earlyAccess&&x.sellerId).map(x=>[x.sellerId,x.seller]));for(const [id,name] of sellers){const opt=make("option",name);opt.value=id;$("sellerFilter").append(opt);}
  if(destination==="home"&&body.drops?.length){$("dropList").hidden=false;$("dropList").append(make("h3","Upcoming exclusive drops"));for(const d of body.drops){const card=make("div",undefined,"drop-card");card.append(make("strong",d.title),make("p","Public release "+new Date(d.starts_at).toLocaleString("en-UG")));$("dropList").append(card);}}
  loaded=true;$("catalogStatus").setAttribute("aria-busy","false");
- if(destination==="seller"){selectedSeller=routeParams.get("seller");if(sellers.has(selectedSeller))$("sellerFilter").value=selectedSeller;render();if(!sellers.size){document.querySelector(".collection .section-heading h2").textContent="Seller’s wardrobe";$("catalogStatus").textContent="No available pieces from this seller.";}}
+ if(destination==="seller"){selectedSeller=routeParams.get("seller");render();if(!catalog.some(item=>item.sellerId===selectedSeller)){document.querySelector(".collection .section-heading h2").textContent="Seller’s wardrobe";$("catalogStatus").textContent="No available pieces from this seller.";}}
  else if(destination==="piece"){const item=catalog.find(i=>i.id===routeParams.get("piece")&&!i.earlyAccess);if(item)showPiece(item);else openDialog("Piece unavailable",[make("p","This piece is no longer available.")]);}
  else if(destination==="saved")savedDialog("wishlist");
  else if(destination==="bag")savedDialog("bag");
  else if(destination==="recent")recentView();
  else render();
  }
-}catch{if(focused)openDialog(focusTitle[destination],[make("p","Unable to load this page."),button("Try again",()=>location.reload(),"secondary-action")]);$("catalogStatus").setAttribute("aria-busy","false");$("catalogStatus").replaceChildren(make("span","The collection is temporarily unavailable."),button("Try again",()=>location.reload(),"secondary-action"));for(const id of ["search","sort","category","sellerFilter"])$(id).disabled=true;}
+}catch{if(focused)openDialog(focusTitle[destination],[make("p","Unable to load this page."),button("Try again",()=>location.reload(),"secondary-action")]);$("catalogStatus").setAttribute("aria-busy","false");$("catalogStatus").replaceChildren(make("span","The collection is temporarily unavailable."),button("Try again",()=>location.reload(),"secondary-action"));for(const id of ["search","sort","category"])$(id).disabled=true;}
