@@ -448,3 +448,18 @@ html[data-storefront-view="collection"] .collection .pieces{grid-template-column
 @media(max-width:1050px){html[data-storefront-view="home"] .collection .pieces{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-gallery-action .button,.collection-gallery-action .secondary-action{width:100%}}
 @media(max-width:350px){html[data-storefront-view="home"] .collection .pieces,html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:1fr}}
+
+/* Authenticated administration shortcut, immediately before Vault. */
+.header-actions #homeAdminLink{display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;min-height:46px;padding:10px 14px;border-color:var(--wine);color:var(--wine);font-size:13px;text-decoration:none}
+.header-actions #homeAdminLink:hover,.header-actions #homeAdminLink:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+@media(min-width:1051px){.nav:has(#homeAdminLink:not([hidden])){grid-template-columns:minmax(170px,1fr) auto minmax(220px,1fr)}.nav:has(#homeAdminLink:not([hidden])) .header-actions{flex-wrap:wrap}}
+@media(min-width:701px) and (max-width:1050px){.nav:has(#homeAdminLink:not([hidden])){grid-template-columns:minmax(0,1fr) auto;gap:12px}.nav:has(#homeAdminLink:not([hidden])) .header-actions{grid-column:1/-1;grid-row:2;justify-content:flex-end}}
+@media(max-width:700px){
+ .nav:has(#homeAdminLink:not([hidden])){grid-template-columns:1fr;gap:10px}
+ .nav:has(#homeAdminLink:not([hidden])) .wordmark{justify-self:center}
+ .nav:has(#homeAdminLink:not([hidden])) .header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;grid-row:2;width:100%;gap:8px}
+ .nav:has(#homeAdminLink:not([hidden])) .header-actions>*{width:100%;min-width:0;min-height:46px;font-size:13px}
+ .nav:has(#homeAdminLink:not([hidden])) .install-app-button{grid-column:1/-1}
+ .nav:has(#homeAdminLink:not([hidden])) #homeAdminLink{grid-column:1;grid-row:auto}
+ .nav:has(#homeAdminLink:not([hidden])) #accountButton{grid-column:2;grid-row:auto}
+}
