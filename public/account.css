@@ -397,3 +397,10 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 #authPanel #switchAuth{margin-top:16px}
 #authPanel .social-options{margin-top:20px;gap:12px}
 @media(max-width:700px){#authForm{gap:15px}#authForm .password-label-row{gap:8px}#authForm .password-label-row .recovery-link{font-size:12px}#authPanel .social-options{gap:9px}}
+
+/* Only Settings retains the account bar on mobile; desktop is unchanged. */
+@media(max-width:760px){
+ body:not(.settings-page) #memberPanel .member-bar{display:none}
+ .vault-menu-grid #adminLink{grid-column:1/-1;justify-content:center;text-align:center;background:var(--accent);color:var(--on-accent);border-color:var(--accent);min-height:52px}
+ .vault-menu-grid #adminLink:hover,.vault-menu-grid #adminLink:focus-visible{background:var(--control-active);color:var(--on-accent);border-color:var(--control-active)}
+}

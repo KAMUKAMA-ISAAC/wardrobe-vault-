@@ -23,11 +23,16 @@ const socialList=["discover","followers","following"].includes(pageParams.get("p
 const personOnly=Boolean(personId)&&!pageParams.has("people");
 if(socialPage){const title=personOnly?"Member profile":socialList==="followers"?"Followers":socialList==="following"?"Following":"Discover people";document.title=title+" — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent=title;$("sellBackLink").textContent="My vault";}
 if(profilePage){
- document.title="Settings — Wardrobe Vault";document.body.classList.add("profile-page");$("accountHeading").textContent="Settings";$("sellBackLink").textContent="My vault";
+ document.title="Settings — Wardrobe Vault";document.body.classList.add("profile-page","settings-page");$("accountHeading").textContent="Settings";$("sellBackLink").textContent="My vault";
  const compactProfile=matchMedia("(max-width: 760px)"), memberPanel=$("memberPanel"), controls=memberPanel.querySelector(".member-bar"), profilePanel=$("profileDetailsPanel");
  const placeControls=()=>{if(compactProfile.matches)profilePanel.after(controls);else memberPanel.prepend(controls);};
  placeControls();compactProfile.addEventListener("change",placeControls);
 }
+// The account controls belong to Settings on mobile. Keep the role-gated
+// Administration entry reachable from the mobile vault menu instead of the hidden bar.
+const compactAccountControls=matchMedia("(max-width: 760px)");
+const placeAdminEntry=()=>{const entry=$("adminLink");if(compactAccountControls.matches)$("vaultMenu").querySelector(".vault-menu-grid").append(entry);else $("themeButton").after(entry);};
+placeAdminEntry();compactAccountControls.addEventListener("change",placeAdminEntry);
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 if(!adminPage&&!sellingPage&&!profilePage&&!socialPage){const section=memberSection(location.search,location.hash);$("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";}
