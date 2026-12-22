@@ -388,3 +388,14 @@ html[data-theme="dark"] .shop-empty>.ui-icon,html[data-theme="dark"] .product-pe
  .mobile-tabs{box-shadow:none;border-top:1px solid var(--line);gap:5px}
  .mobile-tabs a{border-radius:8px}
 }
+
+/* Render the requested destination without a full-storefront flash. */
+html[data-storefront-view]:not([data-storefront-view="home"]) main>.hero,
+html[data-storefront-view]:not([data-storefront-view="home"]) main>.concierge-section,
+html[data-storefront-view]:not([data-storefront-view="home"]) main>#sell,
+html[data-storefront-view]:not([data-storefront-view="home"]):not([data-storefront-view="seller"]) main>#collection{display:none!important}
+.collection .catalog-status:not(:empty){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:24px 0;min-height:0}
+.collection .catalog-status .secondary-action{min-height:44px}
+@media(max-width:700px){.collection .catalog-status:not(:empty){flex-direction:column;gap:10px;text-align:center}.collection .catalog-status .secondary-action{min-width:130px}}
+
+#storefrontCover:not([src]){display:none}

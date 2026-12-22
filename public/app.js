@@ -1,3 +1,4 @@
+import {fetchPublicCatalog} from "./catalog-request.mjs?v=1";
 import {verifiedName} from "./verification.mjs";
 import {uiIcon} from "./ui-icons.mjs?v=refined1";
 import {storefrontDestination,storefrontHref,pieceHref,listingIds,validListingId} from "./storefront-route.mjs?v=1";
@@ -90,7 +91,7 @@ function render(){
  const savedIds=new Set(saved("wishlist"));
  $("items").replaceChildren(...result.map((i,index)=>{const card=make("article",undefined,"piece"),view=link("",pieceHref(i.id),"piece-view"),media=make("div",undefined,"piece-media"),img=image(i);if(img){if(location.hash==="#collection"&&index<2){img.loading="eager";img.fetchPriority="high";}media.append(img);}else media.textContent="Photography pending";const meta=make("p",undefined,"piece-meta");const attributes=[i.designer,i.size].filter(Boolean).join(" · ");if(attributes)meta.append(attributes+(i.seller?" · ":""));if(i.seller)meta.append(verifiedName(make("span"),i.seller,i.verified===true));view.append(media,make("h3",i.title,"piece-name"),meta,make("p",price(i.price),"piece-price"),make("span","View piece","piece-cta"));const isSaved=savedIds.has(i.id),save=button("",async()=>toggleSaved(i,"wishlist"),"save-piece");save.append(uiIcon("heart"),make("span",isSaved?"Saved":"Save piece"));save.dataset.saveId=i.id;save.setAttribute("aria-pressed",String(isSaved));card.append(view,save);return card;}));
 }
-$("search").addEventListener("input",render);$("sort").addEventListener("change",render);$("category").addEventListener("change",render);$("sellerFilter").addEventListener("change",()=>{const seller=$("sellerFilter").value;location.assign(validListingId(seller)?"/?seller="+encodeURIComponent(seller):"/#collection");});updateCounts();
+let searchTimer;$("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,100);});$("sort").addEventListener("change",render);$("category").addEventListener("change",render);$("sellerFilter").addEventListener("change",()=>{const seller=$("sellerFilter").value;location.assign(validListingId(seller)?"/?seller="+encodeURIComponent(seller):"/#collection");});updateCounts();
 // Public collection reads do not wait for authentication or include vault credentials.
 const publicFirst=destination==="home"||destination==="seller";
 const sessionReady=(async()=>{try{const mod=await import("/shop-auth-bundle.js");shopAuth=await mod.startShopAuth();}catch{}await sync();updateSaveControls();})();
@@ -102,8 +103,8 @@ try{
  if(destination==="seller"){const id=routeParams.get("seller");if(!validListingId(id))query.set("listingIds","");else query.set("sellerId",id);}
  if(["saved","bag","recent"].includes(destination)){if(destination!=="recent")await sessionReady;const ids=destination==="recent"?local("recent"):saved(destination==="saved"?"wishlist":"bag");query.set("listingIds",listingIds(ids).join(","));}
  const path="/api/catalog"+(query.size?"?"+query:"");
- let response=path==="/api/catalog"&&window.wvPublicCatalogRequest?await window.wvPublicCatalogRequest:null;
- if(!response)response=await fetch(path,{cache:"no-store",credentials:"omit"});if(!response.ok)throw Error();const body=await response.json();if(!Array.isArray(body.items))throw Error();
+ const prefetched=path===window.wvPublicCatalogPath?window.wvPublicCatalogRequest:null;
+ const body=await fetchPublicCatalog(path,prefetched);if(!Array.isArray(body.items))throw Error();
  offersEnabled=body.offersEnabled===true;catalog=body.items.filter(x=>x&&!x.earlyAccess&&typeof x.title==="string"&&Number.isSafeInteger(x.price)&&x.price>0);
  if(!publicFirst)await sessionReady;
  const sellers=new Map(catalog.filter(x=>!x.earlyAccess&&x.sellerId).map(x=>[x.sellerId,x.seller]));for(const [id,name] of sellers){const opt=make("option",name);opt.value=id;$("sellerFilter").append(opt);}
@@ -116,4 +117,4 @@ try{
  else if(destination==="recent")recentView();
  else render();
  }
-}catch{if(focused)openDialog(focusTitle[destination],[make("p","Unable to load this page. Please try again.")]);$("catalogStatus").setAttribute("aria-busy","false");$("catalogStatus").textContent="The collection is temporarily unavailable.";for(const id of ["search","sort","category","sellerFilter"])$(id).disabled=true;}
+}catch{if(focused)openDialog(focusTitle[destination],[make("p","Unable to load this page."),button("Try again",()=>location.reload(),"secondary-action")]);$("catalogStatus").setAttribute("aria-busy","false");$("catalogStatus").replaceChildren(make("span","The collection is temporarily unavailable."),button("Try again",()=>location.reload(),"secondary-action"));for(const id of ["search","sort","category","sellerFilter"])$(id).disabled=true;}
