@@ -147,12 +147,6 @@ html[data-theme="dark"] .piece button:hover .piece-cta,html[data-theme="dark"] .
  .nav{padding:14px clamp(14px,4.4vw,24px);gap:10px;grid-template-columns:minmax(0,1fr) auto}
  .nav .wordmark{min-width:0;gap:7px}
  .nav .header-actions .account{min-width:78px;min-height:46px;padding:10px 13px}
- .nav:has(.install-app-button:not([hidden])){grid-template-columns:1fr;gap:12px}
- .nav:has(.install-app-button:not([hidden])) .wordmark{justify-self:center}
- .nav:has(.install-app-button:not([hidden])) .wordmark .brand-symbol{width:42px;height:42px}
- .nav:has(.install-app-button:not([hidden])) .wordmark .brand-primary{font-size:28px}
- .nav:has(.install-app-button:not([hidden])) .header-actions{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%}
- .nav:has(.install-app-button:not([hidden])) .header-actions>*{width:100%;min-width:0;min-height:46px;font-size:13px}
  .hero{padding:28px clamp(14px,4.4vw,24px) 32px;gap:22px}
  .hero-copy{padding:0 5px 0;text-align:center;align-items:center}
  .hero h1{font-size:clamp(45px,11.9vw,74px);line-height:1.01}
@@ -449,17 +443,40 @@ html[data-storefront-view="collection"] .collection .pieces{grid-template-column
 @media(max-width:700px){html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-gallery-action .button,.collection-gallery-action .secondary-action{width:100%}}
 @media(max-width:350px){html[data-storefront-view="home"] .collection .pieces,html[data-storefront-view="collection"] .collection .pieces{grid-template-columns:1fr}}
 
-/* Authenticated administration shortcut, immediately before Vault. */
-.header-actions #homeAdminLink{display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;min-height:46px;padding:10px 14px;border-color:var(--wine);color:var(--wine);font-size:13px;text-decoration:none}
-.header-actions #homeAdminLink:hover,.header-actions #homeAdminLink:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-@media(min-width:1051px){.nav:has(#homeAdminLink:not([hidden])){grid-template-columns:minmax(170px,1fr) auto minmax(220px,1fr)}.nav:has(#homeAdminLink:not([hidden])) .header-actions{flex-wrap:wrap}}
-@media(min-width:701px) and (max-width:1050px){.nav:has(#homeAdminLink:not([hidden])){grid-template-columns:minmax(0,1fr) auto;gap:12px}.nav:has(#homeAdminLink:not([hidden])) .header-actions{grid-column:1/-1;grid-row:2;justify-content:flex-end}}
+
+/* One refined header shared by the storefront and every account workspace. */
+.masthead .nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);align-items:center;gap:16px;padding:17px clamp(16px,3.4vw,48px)}
+.masthead .nav .wordmark{grid-column:1;grid-row:1;justify-self:start;align-self:center;gap:9px}
+.masthead .nav .navlinks{grid-column:2;grid-row:1;justify-content:center}
+.masthead .nav .header-actions{display:flex;grid-column:3;grid-row:1;align-items:center;justify-content:flex-end;justify-self:end;gap:8px;width:auto;flex-wrap:nowrap}
+.masthead .nav .header-actions>:is(.account,.install-app-button,#adminLink,#homeAdminLink){display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;width:auto;min-width:0;min-height:44px;padding:10px 15px;border-radius:var(--control-radius);font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;box-shadow:none}
+.masthead .nav .header-actions>:is(#adminLink,#homeAdminLink){color:var(--wine);background:var(--surface);border:1px solid var(--wine)}
+.masthead .nav .header-actions>:is(#adminLink,#homeAdminLink):is(:hover,:focus-visible){color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+@media(max-width:1150px) and (min-width:701px){
+ .masthead .nav{grid-template-columns:minmax(0,1fr) auto;gap:10px 18px}
+ .masthead .nav .header-actions{grid-column:2}
+ .masthead .nav .navlinks{grid-column:1/-1;grid-row:2;justify-content:center}
+}
 @media(max-width:700px){
- .nav:has(#homeAdminLink:not([hidden])){grid-template-columns:1fr;gap:10px}
- .nav:has(#homeAdminLink:not([hidden])) .wordmark{justify-self:center}
- .nav:has(#homeAdminLink:not([hidden])) .header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;grid-row:2;width:100%;gap:8px}
- .nav:has(#homeAdminLink:not([hidden])) .header-actions>*{width:100%;min-width:0;min-height:46px;font-size:13px}
- .nav:has(#homeAdminLink:not([hidden])) .install-app-button{grid-column:1/-1}
- .nav:has(#homeAdminLink:not([hidden])) #homeAdminLink{grid-column:1;grid-row:auto}
- .nav:has(#homeAdminLink:not([hidden])) #accountButton{grid-column:2;grid-row:auto}
+ .masthead .nav{grid-template-columns:minmax(0,1fr) max-content;gap:8px;padding:12px clamp(10px,3vw,20px)}
+ .masthead .nav .wordmark{gap:6px;align-self:start;min-height:44px}
+ .masthead .nav .wordmark .brand-symbol{width:34px;height:34px}
+ .masthead .nav .wordmark .brand-primary{font-size:25px}
+ .masthead .nav .wordmark .brand-secondary{font-size:8px}
+ .masthead .nav .navlinks{display:none}
+ .masthead .nav .header-actions{grid-column:2;grid-row:1;gap:6px;justify-self:end;align-self:start}
+ .masthead .nav .header-actions>:is(.account,.install-app-button,#adminLink,#homeAdminLink){padding:9px 10px;min-height:44px;font-size:12px}
+ .masthead .nav .header-actions:has(:is(#adminLink,#homeAdminLink):not([hidden])){display:grid;grid-template-columns:repeat(2,max-content);grid-auto-flow:row;justify-items:end}
+ .masthead .nav .header-actions:has(:is(#adminLink,#homeAdminLink):not([hidden]))>:is(#adminLink,#homeAdminLink){grid-column:1;grid-row:1}
+ .masthead .nav .header-actions:has(:is(#adminLink,#homeAdminLink):not([hidden]))>.account{grid-column:2;grid-row:1}
+ .masthead .nav .header-actions:has(:is(#adminLink,#homeAdminLink):not([hidden]))>.install-app-button{grid-column:1/-1;grid-row:2;justify-self:end}
+}
+@media(max-width:360px){
+ .masthead .nav{padding-inline:9px;gap:6px}
+ .masthead .nav .wordmark{gap:4px}
+ .masthead .nav .wordmark .brand-symbol{width:27px;height:27px}
+ .masthead .nav .wordmark .brand-primary{font-size:22px}
+ .masthead .nav .wordmark .brand-secondary{font-size:7px}
+ .masthead .nav .header-actions{gap:5px}
+ .masthead .nav .header-actions>:is(.account,.install-app-button,#adminLink,#homeAdminLink){font-size:11px;padding-inline:8px}
 }

@@ -10,7 +10,7 @@ const wvEarlyView=wvRouteParams.has("piece")?"piece":wvRouteParams.get("saved")=
 document.documentElement.dataset.storefrontView=wvEarlyView;
 if(!location.search||wvEarlyView==="collection"){window.wvPublicCatalogPath="/api/catalog";window.wvPublicCatalogRequest=fetch("/api/catalog",{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
 else if(wvEarlyView==="piece"||wvEarlyView==="seller"){const id=wvRouteParams.get(wvEarlyView);const q=new URLSearchParams();if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||""))q.set(wvEarlyView==="piece"?"listingId":"sellerId",id);else q.set("listingIds","");window.wvPublicCatalogPath="/api/catalog?"+q;window.wvPublicCatalogRequest=fetch(window.wvPublicCatalogPath,{cache:"no-store",credentials:"same-origin"}).catch(()=>null);}
-</script><link rel="modulepreload" href="/app.js?v=admin-home1"><link rel="stylesheet" href="/styles.css?v=admin-home1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+</script><link rel="modulepreload" href="/app.js?v=admin-home1"><link rel="stylesheet" href="/styles.css?v=header-refined1"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#collection">Skip to collection</a>

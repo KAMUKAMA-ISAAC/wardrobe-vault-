@@ -31,9 +31,8 @@ if(profilePage){
 }
 // The account controls belong to Settings on mobile. Keep the role-gated
 // Administration entry in the header instead of the hidden bar.
-const compactAccountControls=matchMedia("(max-width: 760px)");
-const placeAdminEntry=()=>{const entry=$("adminLink");if(adminPage||compactAccountControls.matches)document.querySelector(".header-actions").append(entry);else $("themeButton").after(entry);};
-placeAdminEntry();compactAccountControls.addEventListener("change",placeAdminEntry);
+const placeAdminEntry=()=>{$("accountHeaderVault").before($("adminLink"));};
+placeAdminEntry();
 if(adminPage){document.title="Administration — Wardrobe Vault";document.body.classList.add("admin-page");$("accountHeading").textContent="Administration";}
 if(sellingPage){document.title="Sell a piece — Wardrobe Vault";document.body.classList.add("selling-page");$("accountHeading").textContent="Sell a piece";document.querySelectorAll(".mobile-tabs a").forEach(link=>{if(link.getAttribute("href")==="/sell")link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});}
 if(!adminPage&&!sellingPage&&!profilePage&&!socialPage){const section=memberSection(location.search,location.hash);$("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";}
@@ -426,8 +425,8 @@ async function refresh(){
    member=await request("/api/member?view="+view);
   }}catch(e){if(e.status!==409){if([401,403].includes(e.status)){hideWorkspace();clearAdminRecords();}throw e;}hideWorkspace();finishAccountLoading();if(adminPage){clearAdminRecords();show("adminDenied",true);status("");return;}show("profilePanel",true);$("profileForm").elements.displayName.value=user.name||"";status("");return;}
  verifiedName($("memberIdentity"),member.profile?.display_name||user.name||user.email||"Signed in",Boolean(member.profile?.seller_verified_at));
- if(profilePage){hideWorkspace();show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);const listingCount=Number(member.listingCount||0);$("profileListings").textContent=listingCount>=100?"100+":String(listingCount);const unread=Number(member.unreadCount||0);$("profileUnread").textContent=unread>=50?"50+":String(unread);show("profileUnread",unread>0);$("profileFollowers").textContent="—";$("profileFollowing").textContent="—";status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
- if(socialPage){hideWorkspace();show("socialPanel",true);finishAccountLoading();status("");await loadPeople();return;}
+ if(profilePage){hideWorkspace();show("adminLink",member.profile?.role==="admin");show("profileDetailsPanel",true);finishAccountLoading();renderProfile(user,member.profile);const listingCount=Number(member.listingCount||0);$("profileListings").textContent=listingCount>=100?"100+":String(listingCount);const unread=Number(member.unreadCount||0);$("profileUnread").textContent=unread>=50?"50+":String(unread);show("profileUnread",unread>0);$("profileFollowers").textContent="—";$("profileFollowing").textContent="—";status("");try{const data=await request("/api/community?mode=social");$("profileFollowers").textContent=data.person.followers_count;$("profileFollowing").textContent=data.person.following_count;}catch{}return;}
+ if(socialPage){hideWorkspace();show("adminLink",member.profile?.role==="admin");show("socialPanel",true);finishAccountLoading();status("");await loadPeople();return;}
  if(adminPage){
   if(member.profile?.role!=="admin"){hideWorkspace();finishAccountLoading();clearAdminRecords();show("adminDenied",true);status("");return;}
   const openIds=new Set([...document.querySelectorAll("#adminListings details[open]")].map(n=>n.closest("[data-listing-id]")?.dataset.listingId));
@@ -445,7 +444,7 @@ async function refresh(){
  hideWorkspace();$("memberPanel").dataset.memberSection=section;
  $("accountHeading").textContent=memberTitle(section);document.title=memberTitle(section)+" — Wardrobe Vault";
  show("profileLink",section==="vault");show("sellBackLink",section!=="vault");$("sellBackLink").textContent="My vault";
- if(member.profile?.role==="admin"&&section==="vault")show("adminLink",true);else clearAdminRecords();
+ show("adminLink",member.profile?.role==="admin");if(member.profile?.role!=="admin"||section!=="vault")clearAdminRecords();
  finishAccountLoading();status("");
  if(section==="vault"){show("vaultMenu",true);if(verifiedLanding){status("Email verified.");pageParams.delete("verified");history.replaceState(history.state,"","/account.html");}return;}
  if(section==="checkout"){show("checkoutPanel",true);await renderCheckout(member.profile?.id);return;}

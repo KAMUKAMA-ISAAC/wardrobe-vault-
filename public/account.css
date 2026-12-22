@@ -404,20 +404,6 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 
 }
 
-/* Authorized administration entry belongs to the account header. */
-.header-actions #adminLink{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:46px;padding:10px 15px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-size:13px;white-space:nowrap}
-.header-actions #adminLink:hover,.header-actions #adminLink:focus-visible{background:var(--control-active);border-color:var(--control-active);color:var(--on-accent)}
-@media(min-width:761px){.nav:has(#adminLink:not([hidden])){grid-template-columns:minmax(150px,1fr) auto minmax(240px,1fr)}.nav:has(#adminLink:not([hidden])) .header-actions{flex-wrap:wrap}}
-@media(max-width:760px){
- .nav:has(#adminLink:not([hidden])){grid-template-columns:minmax(0,1fr);gap:10px}
- .nav:has(#adminLink:not([hidden])) .wordmark{justify-self:center}
- .nav:has(#adminLink:not([hidden])) .navlinks{display:none}
- .nav:has(#adminLink:not([hidden])) .header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;grid-row:2;width:100%;gap:8px}
- .nav:has(#adminLink:not([hidden])) .header-actions>*{width:100%;min-width:0}
- .nav:has(#adminLink:not([hidden])) .header-actions #adminLink{grid-column:1/-1;min-height:46px}
- .nav:has(#adminLink:not([hidden])) .header-actions:not(:has(.install-app-button:not([hidden]))) #adminLink{grid-column:auto}
-}
-
 /* Editorial administration: consistent panels, quiet borders, purposeful navigation. */
 #adminPanel.admin-workspace{gap:clamp(14px,2vw,26px)}
 .admin-page .admin-sidebar{border-radius:14px;padding:12px;box-shadow:none}
@@ -501,3 +487,20 @@ html[data-theme="dark"] .vault-menu-grid .text-action>.ui-icon,html[data-theme="
 #profilePhotoStatus{margin:0;font-size:13px;color:var(--wine)}
 #profilePhotoStatus:empty{display:none}
 @media(max-width:760px){#profilePhotoForm .file-picker{min-height:102px}.profile-photo-actions .button,.profile-photo-actions .text-action{font-size:13px;padding:9px 7px}}
+
+/* Keep native date controls, bordered cards and nested form grids inside their panels. */
+.account-panel :is(form,fieldset,.listing,.admin-block,.admin-settings,.admin-record-list,.listing-details,.audit-filters){min-width:0;max-width:100%;box-sizing:border-box}
+.account-panel form label:not(:has(input[type=checkbox],input[type=radio])){grid-template-columns:minmax(0,1fr)}
+.account-panel :is(input[type=date],input[type=datetime-local],input[type=time]){box-sizing:border-box;width:100%;min-width:0;max-width:100%;display:block}
+.account-panel :is(input[type=date],input[type=datetime-local],input[type=time])::-webkit-date-and-time-value{min-width:0;text-align:left}
+.account-panel :is(input[type=date],input[type=datetime-local],input[type=time])::-webkit-datetime-edit{min-width:0;max-width:100%;padding:0}
+.admin-content :is(#promoForm,#dropForm){width:100%;box-sizing:border-box;min-width:0}
+@media(max-width:760px){
+ .admin-page .admin-content .admin-block{width:100%;max-width:100%}
+ .admin-content :is(#promoForm,#dropForm){grid-template-columns:minmax(0,1fr);border:0;border-radius:0;padding:0;background:transparent;gap:16px;margin:16px 0 22px}
+ .admin-content :is(#adminPromos,#adminDrops){margin-top:20px;gap:12px}
+ .admin-content .audit-filters{grid-template-columns:minmax(0,1fr);padding:12px}
+ .admin-content .admin-settings{grid-template-columns:minmax(0,1fr)}
+ .account-panel :is(.admin-form,.admin-list-toolbar,.listing,.file-picker,fieldset){min-width:0;max-width:100%}
+ .account-panel .listing .actions>*{max-width:100%;white-space:normal}
+}
